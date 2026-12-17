@@ -57,7 +57,7 @@ class TestWebAssets(unittest.TestCase):
         """
         stage = (WEB / 'stage.js').read_text(encoding='utf-8')
         result = subprocess.run([node, '-'], input=canvas_stub + stage + checks,
-                                capture_output=True, text=True)
+                                capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_js_syntax_with_node(self):
@@ -65,7 +65,7 @@ class TestWebAssets(unittest.TestCase):
         if not node:
             self.skipTest('node is not installed')
         for name in REQUIRED[1:]:
-            result = subprocess.run([node, '--check', str(WEB / name)], capture_output=True, text=True)
+            result = subprocess.run([node, '--check', str(WEB / name)], capture_output=True, text=True, encoding="utf-8")
             self.assertEqual(result.returncode, 0, f'{name}: {result.stderr}')
 
 if __name__ == '__main__':

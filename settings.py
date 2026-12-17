@@ -31,8 +31,17 @@ DEFAULTS={'style':'ink','coat':'ginger','eyes':'auto','keyboard':'cream','mouse_
           'pos_x':-1,'pos_y':-1,'position_saved':False}
 
 class Preferences:
+    # Used only by the automated smoke test; normal launches use native settings.
+    test_ini = None
+
+    @classmethod
+    def make_store(cls):
+        if cls.test_ini is not None:
+            return QSettings(str(cls.test_ini), QSettings.Format.IniFormat)
+        return QSettings('DesktopCat','DesktopCat')
+
     def __init__(self):
-        self.store=QSettings('DesktopCat','DesktopCat')
+        self.store=self.make_store()
         try:
             values={k:self.store.value(k,v,type=type(v)) for k,v in DEFAULTS.items()}
             if not self.store.contains('position_saved'):
@@ -46,7 +55,7 @@ class Preferences:
         self.values=values
     def save(self, values=None):
         target=self.values if values is None else values
-        store=QSettings('DesktopCat','DesktopCat')
+        store=self.make_store()
         for k,v in target.items():store.setValue(k,v)
         store.sync()
         status=store.status()

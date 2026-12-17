@@ -6,3 +6,5 @@ venv/
 benchmark_*.json
 *.log
 .DS_Store
+build/
+dist/

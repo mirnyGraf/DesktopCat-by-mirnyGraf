@@ -1,10 +1,13 @@
 import unittest
+import sys
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from input_linux import LinuxInput
+if sys.platform == "linux":
+    from input_linux import LinuxInput
 
 
+@unittest.skipUnless(sys.platform == "linux", "Linux evdev only")
 class TestDeviceSelection(unittest.TestCase):
     def test_scan_opens_only_selected_devices(self):
         selected = '/dev/input/by-id/selected-event-kbd'
