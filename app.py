@@ -1,11 +1,11 @@
-"""Desktop Cat v1.1: input/settings reused; event-driven clip player."""
+"""Desktop Cat renderer, input handling and runtime statistics."""
 import argparse,json,random,time,sys
 from pathlib import Path
 from PySide6.QtCore import Qt,QTimer,QPoint
 from PySide6.QtGui import QCursor
 from PySide6.QtWidgets import QApplication,QWidget,QSystemTrayIcon
 from cat import Cat,key_label
-from player import Bridge,RasterPlayer,ROOT,SKINS
+from player import Bridge,RasterPlayer,ROOT
 from engine import Actions,typing_clip
 from settings import SettingsDialog
 
@@ -24,10 +24,12 @@ class ClipCat(Cat):
         self.drag_start=None;self.drag_origin=None;self.dragging=False;self.drag_pet=False
         if renderer in ('auto','web'):
             try:
+                if QApplication.platformName() in ('offscreen', 'minimal'):
+                    raise RuntimeError('Canvas requires a graphical Qt platform')
                 from web_view import WebStage
                 self.web=WebStage(self);args.renderer='web'
             except Exception as e:
-                if not args.benchmark:print(f'Web renderer unavailable: {e}; using raster',flush=True)
+                print(f'Web renderer unavailable: {e}; using raster',flush=True)
                 renderer='raster';args.renderer='raster'
         if renderer=='quick':
             try:
@@ -54,10 +56,14 @@ class ClipCat(Cat):
     def web_failed(self,reason=''):
         if not self.web or getattr(self,'web_failed_done',False):return
         self.web_failed_done=True
-        print(f'Canvas unavailable: {reason}; using raster',flush=True)
-        try:
-            self.web.set_active(False);self.web.view.hide();self.web.shutdown()
-        except Exception:pass
+        print(f'Canvas unavailable: {reason}', flush=True)
+        self.web.view.hide()
+        self.web.shutdown()
+        if self.args.benchmark:
+            print('Canvas benchmark aborted', flush=True)
+            QApplication.instance().exit(1)
+            return
+        print('Switching to raster', flush=True)
         self.web=None;self.view=None;self.args.renderer='raster'
         if self.player is None:self.player=RasterPlayer(self,self.bridge)
         self.ready=True
@@ -76,17 +82,17 @@ class ClipCat(Cat):
     def show(self):
         if not self.ready:return super().show()
         self.shown=True
+        if self.linux_input:
+            self.linux_input.start()
+        if self.display:
+            self.poll_timer.start(50)
         if self.web:
             super().show();self.web.view.show();self.web.set_active(True)
-            if self.linux_input and not self.linux_input.scan_timer.isActive():self.linux_input.scan();self.linux_input.scan_timer.start(3000)
-            if self.display:self.poll_timer.start(50)
             return
         if self.view:
             self.sync_view();self.view.show();self.input_shape(self.view.winId())
         else:super().show()
-        if self.linux_input and not self.linux_input.scan_timer.isActive():self.linux_input.scan();self.linux_input.scan_timer.start(3000)
         self.actions.reset();self.play('idle');self.schedule_idle()
-        if self.display:self.poll_timer.start(50)
     def hide(self):
         if not self.ready:return super().hide()
         self.shown=False;self.idle_timer.stop();self.gaze_timer.stop();self.poll_timer.stop()
@@ -119,9 +125,10 @@ class ClipCat(Cat):
     def apply_settings(self):
         super().apply_settings()
         if not self.ready:return
+        if not self.args.show_keys:
+            self.bridge.clear()
         if self.web:
-            v=self.prefs.values
-            area=QApplication.screens()[min(max(v['monitor'],0),len(QApplication.screens())-1)].availableGeometry()
+            area = self.placement_area()
             self.stage_scale=self.scale*(440/560)
             w=round(560*self.stage_scale);h=round(386*self.stage_scale)
             max_w=max(160,area.width()-20);max_h=max(110,area.height()-20)
@@ -129,12 +136,7 @@ class ClipCat(Cat):
             if fit<1:
                 self.stage_scale*=fit;w=round(560*self.stage_scale);h=round(386*self.stage_scale)
             self.resize(w,h)
-            px,py=v.get('pos_x',-1),v.get('pos_y',-1)
-            if px>=0 and py>=0:
-                x=max(area.left(),min(area.right()-w+1,px));y=max(area.top(),min(area.bottom()-h+1,py))
-            else:
-                x=area.right()-w-v['margin'];y=area.bottom()-h-v['margin']
-            self.move(x,y)
+            self.place_window(area)
             self.web.set_geometry(w,h);self.web.apply_settings()
             if self.shown:self.web.view.show()
             self.input_shape(self.winId())
@@ -168,13 +170,17 @@ class ClipCat(Cat):
     def wake_animation(self):pass
     def press(self,label='•'):
         if not self.ready or not self.isVisible():return
-        target=self.keyboard_centers().get(label.upper());self.side=1-self.side if target is None else int(target[0]>=180)
+        if not self.args.show_keys:
+            label = None
+        target = self.keyboard_centers().get(label.upper()) if label is not None else None
+        self.side = 1 - self.side if target is None else int(target[0] >= 180)
         if self.web:
             self.web.press(label,1 if self.side else -1)
             return
         self.request(typing_clip(target or (180,269),self.side))
-        rects=[list(r) for r in self.keyboard_highlights().get(label.upper(),())] if self.args.show_keys else []
-        if self.args.show_keys:self.bridge.set_key(label,rects)
+        if label is not None:
+            rects = [list(r) for r in self.keyboard_highlights().get(label.upper(), ())]
+            self.bridge.set_key(label, rects)
     def pet(self,t):
         if t<self.pet_end-2.2:return
         super().pet(t)
@@ -183,17 +189,16 @@ class ClipCat(Cat):
         self.request('pet')
     def on_input(self,presses,clicks,dx,dy,moved):
         if not self.ready or not self.isVisible():return
-        for code in presses:self.press(key_label(code))
+        for code in presses:
+            self.press(key_label(code) if self.args.show_keys else None)
         if clicks:self.mouse_action(clicks[-1])
         if moved:
             self.pending_dx+=dx;self.pending_dy+=dy;self.pending_move=True
             if not self.gaze_timer.isActive():self.gaze_timer.start(50)
-            if self.web:
-                if not presses:self.gaze_update()
-            elif not presses and time.monotonic()-self.last_mouse_action>.35 and self.actions.current not in ('pet','mouse'):self.mouse_action('')
+            if not self.web and not presses and time.monotonic()-self.last_mouse_action>.35 and self.actions.current not in ('pet','mouse'):self.mouse_action('')
     def mouse_action(self,b):
         self.last_mouse_action=time.monotonic()
-        if self.actions.current=='pet' or (self.web and time.monotonic()<self.pet_end):return
+        if self.actions.current=='pet' or (self.web and time.monotonic() - self.t0 < self.pet_end):return
         if self.web:
             if b:self.web.mouse(str(b))
             return
@@ -215,7 +220,11 @@ class ClipCat(Cat):
         try:
             bitmap=self.display.query_keymap();down={i*8+j for i,b in enumerate(bitmap) for j in range(8) if (b if isinstance(b,int) else ord(b))&(1<<j)}
             for code in down-self.old_keys:
-                s=self.display.keycode_to_keysym(code,0);self.press(chr(s).upper() if 32<s<127 else '•')
+                if self.args.show_keys:
+                    keysym = self.display.keycode_to_keysym(code, 0)
+                    self.press(chr(keysym).upper() if keysym and 32 < keysym < 127 else '•')
+                else:
+                    self.press(None)
             self.old_keys=down;buttons=self.root.query_pointer().mask&(256|512|1024);new=buttons&~self.old_buttons
             if new:self.mouse_action('R' if new&1024 else 'M' if new&512 else 'L')
             self.old_buttons=buttons
@@ -248,7 +257,15 @@ class ClipCat(Cat):
     def mouseReleaseEvent(self,e):
         if self.drag_pet and e.button()==Qt.MouseButton.LeftButton:
             if self.dragging:
-                self.prefs.values['pos_x']=self.x();self.prefs.values['pos_y']=self.y();self.prefs.save()
+                position = dict(pos_x=self.x(), pos_y=self.y(), position_saved=True)
+                self.prefs.values.update(position)
+                if not self.args.benchmark:
+                    try:
+                        self.prefs.save(position)
+                    except OSError as exc:
+                        message = f'Позиция не сохранена: {exc}'
+                        print(message, flush=True)
+                        self.tray.showMessage('Desktop Cat', message, QSystemTrayIcon.MessageIcon.Warning)
             else:
                 self.pet(time.monotonic()-self.t0)
             self.drag_pet=False;self.dragging=False;self.drag_start=None;self.drag_origin=None
@@ -272,41 +289,145 @@ class ClipCat(Cat):
             if self.view:self.view.hide()
             if self.web:self.web.shutdown()
         super().closeEvent(e)
+    @property
+    def frame_count(self):
+        if self.web:
+            return self.web.frames
+        if self.player:
+            return self.player.frames
+        return self.rendered
+
     def stats(self):
-        now=time.monotonic();cpu=time.process_time();elapsed=now-self.last_stats;frames=self.player.frames if self.player else self.web.frames if self.web else self.rendered
-        rss=0
-        try:rss=int(next(l.split()[1] for l in Path('/proc/self/status').read_text().splitlines() if l.startswith('VmRSS:')))/1024
-        except Exception:pass
-        print(f'CPU={100*(cpu-self.last_cpu)/elapsed:.2f}% RSS={rss:.1f}MiB FPS={(frames-self.last_frames)/elapsed:.1f} clips/s={(self.clip_count-self.last_clip_count)/elapsed:.1f} renderer={self.args.renderer}',flush=True)
+        now=time.monotonic();cpu=time.process_time();elapsed=now-self.last_stats;frames=self.frame_count
+        rss = rss_mib()
+        print(f'CPU={100*(cpu-self.last_cpu)/elapsed:.2f}% RSS={rss:.1f}MiB FPS={max(0,frames-self.last_frames)/elapsed:.1f} clips/s={(self.clip_count-self.last_clip_count)/elapsed:.1f} renderer={self.args.renderer}',flush=True)
         self.last_stats=now;self.last_cpu=cpu;self.last_frames=frames;self.last_clip_count=self.clip_count
 
 class Benchmark:
-    def __init__(self,cat,seconds):
-        self.cat=cat;self.seconds=seconds;self.phases=['static','idle','typing','mouse','mixed','hidden'];self.index=-1;self.results=[];self.tick=QTimer(cat);self.tick.timeout.connect(self.event);self.end=QTimer(cat);self.end.setSingleShot(True);self.end.timeout.connect(self.next);self.counter=0;QTimer.singleShot(2000,self.next)
+    phases = ('static', 'idle', 'typing', 'mouse', 'mixed', 'hidden')
+
+    def __init__(self, cat, seconds):
+        self.cat = cat
+        self.seconds = seconds
+        self.index = -1
+        self.results = []
+        self.tick = QTimer(cat)
+        self.tick.timeout.connect(self.event)
+        self.end = QTimer(cat)
+        self.end.setSingleShot(True)
+        self.end.timeout.connect(self.next)
+        QTimer.singleShot(2000, self.next)
+
     def next(self):
-        self.tick.stop();c=self.cat
-        if self.index>=0:
-            elapsed=time.monotonic()-self.start;rss=int(next(l.split()[1] for l in Path('/proc/self/status').read_text().splitlines() if l.startswith('VmRSS:')))/1024;frames=c.player.frames if c.player else c.rendered
-            row=dict(phase=self.phases[self.index],seconds=round(elapsed,2),cpu=round(100*(time.process_time()-self.cpu)/elapsed,2),rss_mib=round(rss,1),fps=round((frames-self.frames)/elapsed,2));self.results.append(row);print('BENCH',row,flush=True)
-        self.index+=1
-        if self.index>=len(self.phases):
-            path=Path(f'benchmark_{c.args.renderer}.json');path.write_text(json.dumps(self.results,indent=2));print('Saved',path,flush=True);QApplication.instance().quit();return
-        phase=self.phases[self.index];c.bench_static=phase in ('static','hidden');c.show();c.idle_timer.stop();c.bridge.clear();c.actions.reset();c.play('idle')
-        if phase=='idle':c.schedule_idle()
-        elif phase=='hidden':c.hide()
-        elif phase!='static':self.tick.start(120)
-        self.counter=0;self.start=time.monotonic();self.cpu=time.process_time();self.frames=c.player.frames if c.player else c.rendered;self.end.start(self.seconds*1000);print('PHASE',phase,flush=True)
+        self.tick.stop()
+        if self.cat.web and not self.cat.web.loaded:
+            QTimer.singleShot(100, self.next)
+            return
+        self.sample_frames(self.advance)
+
+    def sample_frames(self, callback):
+        if self.cat.web:
+            self.cat.web.sample_frames(callback)
+        else:
+            callback(self.cat.frame_count)
+
+    def advance(self, frames):
+        c = self.cat
+        if self.index >= 0:
+            elapsed = time.monotonic() - self.start
+            row = {
+                'phase': self.phases[self.index],
+                'seconds': round(elapsed, 2),
+                'cpu': round(100 * (time.process_time() - self.cpu) / elapsed, 2),
+                'rss_mib': round(rss_mib(), 1),
+                'fps': round((frames - self.frames) / elapsed, 2),
+            }
+            self.results.append(row)
+            print('BENCH', row, flush=True)
+        self.index += 1
+        if self.index >= len(self.phases):
+            path = Path(f'benchmark_{c.args.renderer}.json')
+            path.write_text(json.dumps(self.results, indent=2))
+            print('Saved', path, flush=True)
+            QApplication.instance().quit()
+            return
+        phase = self.phases[self.index]
+        c.bench_static = phase in ('static', 'hidden')
+        if phase != 'hidden':
+            c.show()
+        c.idle_timer.stop()
+        c.bridge.clear()
+        c.actions.reset()
+        c.play('idle')
+        if c.web and phase == 'static':
+            c.web.set_active(False)
+        if phase == 'idle':
+            c.schedule_idle()
+        elif phase == 'hidden':
+            c.hide()
+        self.sample_frames(self.start_phase)
+
+    def start_phase(self, frames):
+        phase = self.phases[self.index]
+        self.counter = 0
+        self.start = time.monotonic()
+        self.cpu = time.process_time()
+        self.frames = frames
+        if phase in ('typing', 'mouse', 'mixed'):
+            self.tick.start(120)
+        self.end.start(self.seconds * 1000)
+        print('PHASE', phase, flush=True)
     def event(self):
-        c=self.cat;phase=self.phases[self.index];i=self.counter;self.counter+=1
-        if phase=='typing' or phase=='mixed' and i%3!=0:c.press('ASDFJKLQWERTYUIOPZXCVBNM'[i%len('ASDFJKLQWERTYUIOPZXCVBNM')])
-        else:c.bridge.set_gaze((i%13)-6,(i%11)-5);c.mouse_action(('L','R','W')[i%3] if i%4==0 else '')
+        c = self.cat
+        phase = self.phases[self.index]
+        i = self.counter
+        self.counter += 1
+        if phase == 'typing' or (phase == 'mixed' and i % 3 != 0):
+            keys = 'ASDFJKLQWERTYUIOPZXCVBNM'
+            c.press(keys[i % len(keys)])
+        else:
+            target = c.web or c.bridge
+            target.set_gaze(i % 13 - 6, i % 11 - 5)
+            c.mouse_action(('L', 'R', 'W')[i % 3] if i % 4 == 0 else '')
+
+
+def rss_mib():
+    try:
+        for line in Path('/proc/self/status').read_text().splitlines():
+            if line.startswith('VmRSS:'):
+                return int(line.split()[1]) / 1024
+    except (OSError, ValueError):
+        return 0.0
+    return 0.0
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument('--renderer',choices=('auto','web','raster','quick'),default='auto');p.add_argument('--evdev',action='store_true');p.add_argument('--demo',action='store_true');p.add_argument('--monitor',type=int);p.add_argument('--show-keys',action=argparse.BooleanOptionalAction,default=None);p.add_argument('--mute',action='store_true',default=None);p.add_argument('--settings',action='store_true');p.add_argument('--stats',action='store_true');p.add_argument('--benchmark',action='store_true');p.add_argument('--seconds',type=int,default=30);a=p.parse_args()
+    p = argparse.ArgumentParser()
+    p.add_argument('--renderer', choices=('auto', 'web', 'raster', 'quick'), default='auto')
+    p.add_argument('--evdev', action='store_true')
+    p.add_argument('--input-device', action='append', default=[], metavar='PATH',
+                   help='evdev device to read; repeat for each device')
+    p.add_argument('--demo', action='store_true')
+    p.add_argument('--monitor', type=int)
+    p.add_argument('--show-keys', action=argparse.BooleanOptionalAction)
+    p.add_argument('--mute', action='store_true', default=None)
+    p.add_argument('--settings', action='store_true')
+    p.add_argument('--stats', action='store_true')
+    p.add_argument('--benchmark', action='store_true')
+    p.add_argument('--seconds', type=int, default=30)
+    a = p.parse_args()
+    if a.evdev and not a.input_device and not (a.demo or a.benchmark):
+        p.error('--evdev requires at least one --input-device PATH')
+    if a.input_device and not a.evdev:
+        p.error('--input-device requires --evdev')
     if a.seconds<1:p.error('--seconds must be positive')
     if a.benchmark:a.demo=True;a.evdev=False;a.mute=True;a.show_keys=True;random.seed(42)
     if a.benchmark and a.renderer=='auto':a.renderer='raster'
-    app=QApplication([]);app.setQuitOnLastWindowClosed(False);c=ClipCat(a);app.aboutToQuit.connect(c.close);c.show()
+    requested_renderer = a.renderer
+    app=QApplication([]);app.setQuitOnLastWindowClosed(False);c=ClipCat(a)
+    if a.benchmark and a.renderer != requested_renderer:
+        c.close()
+        return 1
+    app.aboutToQuit.connect(c.close);c.show()
     if a.settings:QTimer.singleShot(0,c.open_settings)
     if a.benchmark:bench=Benchmark(c,a.seconds)
     return app.exec()

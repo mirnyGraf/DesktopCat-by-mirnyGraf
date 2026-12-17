@@ -12,7 +12,7 @@ cat > "$TARGET" <<EOF
 Type=Application
 Name=Desktop Cat
 Comment=Интерактивный кот на рабочем столе
-Exec=env QT_QPA_PLATFORM=xcb "$PYTHON" "$APP_DIR/cat.py" --evdev
+Exec=env QT_QPA_PLATFORM=xcb "$PYTHON" "$APP_DIR/cat.py" --demo
 Path=$APP_DIR
 Icon=applications-games
 Terminal=false

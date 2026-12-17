@@ -27,7 +27,10 @@ class Cat(QWidget):
         super().__init__()
         self.args = args
         self.prefs = Preferences()
-        for k in ('monitor','mute','show_keys'):
+        self.show_keys_override = args.show_keys
+        if args.monitor is not None:
+            self.prefs.values['position_saved'] = False
+        for k in ('monitor','mute'):
             if getattr(args,k) is not None: self.prefs.values[k]=getattr(args,k)
             setattr(args,k,self.prefs.values[k])
         self.layers = {}
@@ -59,7 +62,7 @@ class Cat(QWidget):
         self.last_qt_cursor = self.previous
         if args.evdev and not args.demo:
             from input_linux import LinuxInput
-            self.linux_input = LinuxInput(self.on_input, self)
+            self.linux_input = LinuxInput(args.input_device, self.on_input, self)
             if not self.linux_input.devices:
                 print('No readable input devices. See README.', flush=True)
         elif not args.demo:
@@ -87,9 +90,10 @@ class Cat(QWidget):
     def apply_settings(self):
         v=self.prefs.values
         self.layers.clear()
-        self.args.mute=v['mute']; self.args.show_keys=v['show_keys']; self.args.monitor=v['monitor']
+        self.args.mute=v['mute']; self.args.monitor=v['monitor']
+        self.args.show_keys = v['show_keys'] if self.show_keys_override is None else self.show_keys_override
         if not self.args.show_keys: self.keys.clear()
-        area=QApplication.screens()[min(max(v['monitor'],0),len(QApplication.screens())-1)].availableGeometry()
+        area = self.placement_area()
         self.scale=max(.5,min(2.,v['scale']/100))
         max_scale=min(area.width()/360,area.height()/320)
         if max_scale>0:self.scale=min(self.scale,max_scale)
@@ -98,19 +102,32 @@ class Cat(QWidget):
         visible=self.isVisible()
         has_top=bool(self.windowFlags() & Qt.WindowType.WindowStaysOnTopHint)
         if has_top!=bool(v['top']):self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint,v['top'])
-        px,py=v.get('pos_x',-1),v.get('pos_y',-1)
-        if px>=0 and py>=0:
-            x=max(area.left(),min(area.right()-self.width()+1,px))
-            y=max(area.top(),min(area.bottom()-self.height()+1,py))
-        else:
-            x=area.right()-self.width()-v['margin'];y=area.bottom()-self.height()-v['margin']
-        self.move(x,y)
+        self.place_window(area)
         if self.sound:
             self.sound.setVolume(v['volume']/100)
             if v['mute']: self.sound.stop()
         if v['mute'] and self.audio_process and self.audio_process.poll() is None: self.audio_process.terminate()
         if visible: self.show()
         self.update()
+
+    def placement_area(self):
+        values = self.prefs.values
+        if values['position_saved']:
+            screen = QApplication.screenAt(QPoint(values['pos_x'], values['pos_y']))
+            if screen is not None:
+                return screen.availableGeometry()
+        screens = QApplication.screens()
+        return screens[min(max(values['monitor'], 0), len(screens) - 1)].availableGeometry()
+
+    def place_window(self, area):
+        values = self.prefs.values
+        right = area.right() - self.width() + 1
+        bottom = area.bottom() - self.height() + 1
+        if values['position_saved']:
+            x, y = values['pos_x'], values['pos_y']
+        else:
+            x, y = right - values['margin'], bottom - values['margin']
+        self.move(max(area.left(), min(right, x)), max(area.top(), min(bottom, y)))
 
     def closeEvent(self,event):
         if self.closing:

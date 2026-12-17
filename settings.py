@@ -28,13 +28,15 @@ CHOICES={
 DEFAULTS={'style':'ink','coat':'ginger','eyes':'auto','keyboard':'cream','mouse_color':'cream',
           'accessory':'none','prop':'none','scale':100,'opacity':100,'monitor':0,
           'profile':'Balanced','volume':45,'mute':False,'show_keys':False,'top':True,'margin':24,
-          'pos_x':-1,'pos_y':-1}
+          'pos_x':-1,'pos_y':-1,'position_saved':False}
 
 class Preferences:
     def __init__(self):
         self.store=QSettings('DesktopCat','DesktopCat')
         try:
             values={k:self.store.value(k,v,type=type(v)) for k,v in DEFAULTS.items()}
+            if not self.store.contains('position_saved'):
+                values['position_saved'] = (values['pos_x'], values['pos_y']) != (-1, -1)
             if not self.store.contains('coat'):
                 legacy=self.store.value('skin','')
                 migrated={'Чёрный':'black','Серый':'gray','Рыжий':'ginger','Белый':'white','Шоколадный':'cream'}.get(legacy)
@@ -95,7 +97,10 @@ class SettingsDialog(QDialog):
         spin('margin','Отступ от края, px',0,200,form2)
         combo('profile','Производительность',['Eco','Balanced','Smooth'],form2)
         spin('volume','Громкость, %',0,100,form2);check('mute','Без звука',form2)
-        check('show_keys','Показывать клавиши (включая пароли)',form2);check('top','Поверх окон',form2)
+        check('show_keys','Показывать клавиши (включая пароли)',form2)
+        if getattr(cat, 'show_keys_override', None) is not None:
+            self.fields['show_keys'].setToolTip('В этом запуске действует параметр командной строки.')
+        check('top','Поверх окон',form2)
         content_layout.addWidget(window);content_layout.addStretch(1)
         scroll.setWidget(content);layout.addWidget(scroll,1)
         buttons=QDialogButtonBox(QDialogButtonBox.StandardButton.Save|QDialogButtonBox.StandardButton.Cancel|QDialogButtonBox.StandardButton.RestoreDefaults)
@@ -127,19 +132,19 @@ class SettingsDialog(QDialog):
             else:w.setValue(v)
     def accept(self):
         new_values=dict(self.cat.prefs.values)
-        if getattr(self,'_reset_position',False):
-            new_values['pos_x']=-1;new_values['pos_y']=-1
         for k,w in self.fields.items():
             if isinstance(w,QCheckBox):value=w.isChecked()
             elif isinstance(w,QComboBox):
                 value=self.maps[k][w.currentText()] if k in self.maps else w.currentText()
             else:value=w.value()
             new_values[k]=value
+        if self._reset_position or new_values['monitor'] != self.cat.prefs.values['monitor']:
+            new_values.update(pos_x=-1, pos_y=-1, position_saved=False)
         while True:
             try:
                 self.cat.prefs.save(new_values)
                 break
-            except Exception as exc:
+            except OSError as exc:
                 box=QMessageBox(self)
                 box.setIcon(QMessageBox.Icon.Warning)
                 box.setWindowTitle('Не удалось сохранить настройки')

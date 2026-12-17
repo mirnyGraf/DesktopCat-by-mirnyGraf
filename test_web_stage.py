@@ -17,13 +17,48 @@ class TestWebAssets(unittest.TestCase):
             self.assertIn(f'src="{name}"', html)
         self.assertIn('background:transparent', html)
 
-    def test_stage_api_and_interaction_hooks(self):
-        source = (WEB / 'stage.js').read_text(encoding='utf-8')
-        for token in ('applySettings', 'mouseActivity', 'bubbleOrigin', 'getFrames',
-                      'setGaze', 'press(', 'mouse(', 'pet(', 'resizeStage'):
-            self.assertIn(token, source)
-        self.assertIn('mouseHoldUntil', source)
-        self.assertIn('STAGE_K', source)
+    def test_typing_privacy(self):
+        node = shutil.which('node')
+        if not node:
+            self.skipTest('node is not installed')
+        canvas_stub = """
+            const window = {innerWidth: 560, innerHeight: 386, addEventListener() {}};
+            const context = {save() {}, restore() {}, setTransform() {},
+                beginPath() {}, roundRect() {}, fill() {},
+                fillText(text) { window.drawnText = text; }};
+            const document = {getElementById: () => ({getContext: () => context})};
+            const ink = () => pose => { window.pose = pose; };
+            const pixel = ink, anime = ink;
+            const requestAnimationFrame = () => 1;
+        """
+        checks = """
+            function poseFor(label) {
+                PetStage.press(label, -1);
+                S.time += .31;
+                PetStage.redraw();
+                return JSON.stringify(window.pose);
+            }
+            if (!window.__petReady || PetStage.getFrames() < 1)
+                throw Error("Canvas did not draw the initial frame");
+            S.time = 0;
+            const first = poseFor("Q");
+            S.time = 0;
+            const second = poseFor("P");
+            if (first !== second || window.pose.hit != null || window.drawnText)
+                throw Error("Private mode reveals the key");
+            PetStage.applySettings({showKeys: true});
+            poseFor("Q");
+            if (window.pose.hit == null || window.drawnText !== "Q")
+                throw Error("Opt-in did not show the key");
+            PetStage.applySettings({showKeys: false});
+            PetStage.redraw();
+            if (window.pose.hit != null || S.bubbles.length || S.target)
+                throw Error("Disabling key display left previous input visible");
+        """
+        stage = (WEB / 'stage.js').read_text(encoding='utf-8')
+        result = subprocess.run([node, '-'], input=canvas_stub + stage + checks,
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_js_syntax_with_node(self):
         node = shutil.which('node')

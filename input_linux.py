@@ -1,21 +1,25 @@
 # Комментарии: событийное чтение evdev, без записи ввода на диск.
-import glob
 from evdev import InputDevice, ecodes as E
 from PySide6.QtCore import QObject, QSocketNotifier, QTimer
 
 class LinuxInput(QObject):
-    def __init__(self, callback, parent=None):
+    def __init__(self, paths, callback, parent=None):
         super().__init__(parent)
         self.callback = callback
+        self.paths = tuple(dict.fromkeys(paths))
         self.devices = {}
         self.notifiers = {}
         self.scan_timer = QTimer(self)
         self.scan_timer.timeout.connect(self.scan)
-        self.scan_timer.start(3000)
-        self.scan()
+        self.start()
+
+    def start(self):
+        if not self.scan_timer.isActive():
+            self.scan()
+            self.scan_timer.start(3000)
 
     def scan(self):
-        for path in glob.glob('/dev/input/event*'):
+        for path in self.paths:
             if path in self.devices: continue
             dev = None
             try:

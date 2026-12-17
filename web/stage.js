@@ -256,7 +256,7 @@ function poseState(t){
     p.roll+=side*trunk*.15;p.tail-=side*trunk*6;p.gaze+=side*ease(f/.2)*(1-ease((f-.7)/.3))*2;
     const paw=side<0?"left":"right";
     p[paw]=[mix(p[paw][0],k.x,reach),mix(p[paw][1],k.y,reach)-Math.sin(Math.PI*reach)*15+(press?2:0)];
-    if(press){p.hit=id;p.side=side}
+    if(press&&S.showKeys){p.hit=id;p.side=side}
     if(beat>=1.05)S.mode="idle";
   }
   p.propShake=shakeAt(t);
@@ -313,7 +313,22 @@ function setActive(value){
   if(S.active===value&&(value?S.raf:!S.raf))return;
   S.active=value;S.prev=0;
   if(value){if(!S.raf)S.raf=requestAnimationFrame(loop)}
-  else{if(S.raf)cancelAnimationFrame(S.raf);S.raf=0;paintStage()}
+  else{
+    if(S.raf)cancelAnimationFrame(S.raf);
+    S.raf=0;
+    clearTyping();
+    paintStage();
+  }
+}
+function clearTyping(){
+  S.mode="idle";
+  S.target=null;
+  S.bubbles.length=0;
+  S.shakeTimes.length=0;
+}
+function setShowKeys(value){
+  if(S.showKeys&&!value)clearTyping();
+  S.showKeys=!!value;
 }
 const PetStage={
   applySettings(cfg){
@@ -325,17 +340,18 @@ const PetStage={
     if(cfg.mouseColor)CatTheme.set("mouse",cfg.mouseColor);
     if(cfg.accessory)CatTheme.set("accessory",cfg.accessory);
     if(cfg.prop)CatTheme.set("prop",cfg.prop);
-    if(cfg.showKeys!==undefined)S.showKeys=!!cfg.showKeys;
+    if(cfg.showKeys!==undefined)setShowKeys(cfg.showKeys);
     if(cfg.profile)S.fps=cfg.profile==="Eco"?20:cfg.profile==="Smooth"?40:30;
     S.dirty=true;
     if(!S.active||!S.raf)setTimeout(()=>{if(!S.raf)paintStage()},0);
   },
   press(label,side){
-    const found=findKey(label);if(!found)return;
+    const showKey=S.showKeys&&label!==null;
+    const found=findKey(showKey?label:(side<0?"F":"J"));if(!found)return;
     if(S.mouseHeld){S.mouseHeld=false;S.mouseReleaseStart=S.time}
     S.mode="type";S.start=S.time;S.target=found;
-    if(isSpaceLabel(label))addShake(S.time);
-    if(S.showKeys){
+    if(showKey&&isSpaceLabel(label))addShake(S.time);
+    if(showKey){
       const text=isSpaceLabel(label)?"␣":String(label||"").slice(0,2),origin=bubbleOrigin(label);
       S.bubbles.push({text,x:origin.x,y:origin.y,time:S.time});
       if(S.bubbles.length>10)S.bubbles.shift();
@@ -359,8 +375,11 @@ const PetStage={
   redraw(){paintStage()},
   getFrames(){return S.frames},
   setProfile(profile){S.fps=profile==="Eco"?20:profile==="Smooth"?40:30},
-  setShowKeys(v){S.showKeys=!!v}
+  setShowKeys(v){setShowKeys(v)}
 };
+window.addEventListener("error",()=>{window.__petFailed=true});
 window.PetStage=PetStage;
+resizeStage();
+paintStage();
 window.__petReady=true;
-resizeStage();S.prev=performance.now();S.raf=requestAnimationFrame(loop);
+S.prev=performance.now();S.raf=requestAnimationFrame(loop);

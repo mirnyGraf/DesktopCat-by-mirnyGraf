@@ -4,7 +4,6 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QUrl, QTimer
 from PySide6.QtGui import QColor
 from PySide6.QtWebEngineWidgets import QWebEngineView
-from PySide6.QtWebEngineCore import QWebEngineSettings
 
 WEB_DIR = Path(__file__).with_name('web')
 REQUIRED_FILES = ('pet.html','stage.js','theme.js','accessories.js','props.js','ink.js','pixel.js','anime.js')
@@ -17,6 +16,7 @@ class WebStage:
         self.owner = owner
         self.frames = 0
         self._failed = False
+        self._closed = False
         self._last_gaze = None
         self.view = QWebEngineView(owner)
         self.view.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
@@ -25,52 +25,82 @@ class WebStage:
         self.view.setStyleSheet('background: transparent;')
         page = self.view.page()
         page.setBackgroundColor(QColor(0, 0, 0, 0))
-        try:
-            settings = self.view.settings()
-            settings.setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessFileUrls, True)
-            settings.setAttribute(QWebEngineSettings.WebAttribute.JavascriptEnabled, True)
-        except Exception:
-            pass
         self.loaded = False
-        self.queue = []
+        self.pending_state = {}
+        self.health_pending = False
+        self.startup_timer = QTimer(self.view)
+        self.startup_timer.setSingleShot(True)
+        self.startup_timer.timeout.connect(lambda: self._fail('Canvas-сцена не запустилась'))
         self.frames_timer = QTimer(self.view)
         self.frames_timer.timeout.connect(self._poll_frames)
         self.view.loadFinished.connect(self._loaded)
+        page.renderProcessTerminated.connect(self._process_terminated)
+        self.startup_timer.start(10000)
         self.view.load(QUrl.fromLocalFile(str(WEB_DIR / 'pet.html')))
-        self.frames_timer.start(500)
 
     def _loaded(self, ok):
-        if not ok:
-            if not self._failed:
-                self._failed = True
-                self.queue.clear()
-                self.frames_timer.stop()
-                if hasattr(self.owner, 'web_failed'):
-                    self.owner.web_failed('ошибка загрузки web/pet.html')
+        if self._closed or self._failed:
             return
-        self.loaded = True
-        pending, self.queue = self.queue, []
-        for script in pending:
-            self.view.page().runJavaScript(script)
+        if not ok:
+            self._fail('ошибка загрузки web/pet.html')
+            return
+        self._poll_frames()
+
+    def _process_terminated(self, status, code):
+        self._fail(f'процесс Canvas завершился: {status}, код {code}')
+
+    def _fail(self, reason):
+        if self._closed or self._failed:
+            return
+        self._failed = True
+        self.pending_state.clear()
+        self.startup_timer.stop()
+        self.frames_timer.stop()
+        QTimer.singleShot(0, lambda: self.owner.web_failed(reason) if not self._closed else None)
 
     def _poll_frames(self):
-        if not self.loaded or self._failed:
+        if self._closed or self._failed or self.health_pending:
             return
-        self.view.page().runJavaScript("window.PetStage?PetStage.getFrames():0", self._got_frames)
+        self.health_pending = True
+        self.sample_frames(self._got_frames)
+
+    def sample_frames(self, callback):
+        if self._closed or self._failed:
+            return
+
+        def checked(value):
+            if self._closed or self._failed:
+                return
+            if not isinstance(value, (int, float)) or value < 1:
+                self._fail('ошибка выполнения JavaScript сцены')
+                return
+            callback(int(value))
+
+        self.view.page().runJavaScript(
+            "window.__petReady && !window.__petFailed ? PetStage.getFrames() : -1",
+            checked,
+        )
 
     def _got_frames(self, value):
-        try:
-            self.frames = int(value)
-        except Exception:
-            pass
+        self.health_pending = False
+        self.frames = value
+        if not self.loaded:
+            self.loaded = True
+            self.startup_timer.stop()
+            for script in self.pending_state.values():
+                self.view.page().runJavaScript(script)
+            self.pending_state.clear()
+            self.frames_timer.start(500)
 
     def call(self, method, *args):
+        if self._closed or self._failed:
+            return
         script = "window.PetStage && window.PetStage.%s(%s);" % (
             method, ",".join(json.dumps(a, ensure_ascii=False) for a in args))
         if self.loaded:
             self.view.page().runJavaScript(script)
-        else:
-            self.queue.append(script)
+        elif method in ('applySettings', 'setActive', 'setGaze'):
+            self.pending_state[method] = script
 
     def _config(self):
         v = self.owner.prefs.values
@@ -78,7 +108,7 @@ class WebStage:
             'style': v['style'], 'coat': v['coat'], 'eyes': v['eyes'],
             'keyboard': v['keyboard'], 'mouseColor': v['mouse_color'],
             'accessory': v['accessory'], 'prop': v['prop'],
-            'showKeys': bool(v['show_keys']), 'profile': v['profile'],
+            'showKeys': self.owner.args.show_keys, 'profile': v['profile'],
         }
 
     def apply_settings(self):
@@ -88,7 +118,7 @@ class WebStage:
         self.view.setGeometry(0, 0, width, height)
 
     def press(self, label, side):
-        self.call('press', str(label), side)
+        self.call('press', label, side)
 
     def mouse(self, button):
         self.call('mouse', str(button or 'L'))
@@ -110,5 +140,11 @@ class WebStage:
         self.call('setActive', bool(value))
 
     def shutdown(self):
+        if self._closed:
+            return
+        self._closed = True
+        self.startup_timer.stop()
+        self.frames_timer.stop()
+        self.pending_state.clear()
         self.view.stop()
         self.view.deleteLater()
