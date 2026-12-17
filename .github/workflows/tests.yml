@@ -7,8 +7,12 @@ permissions:
 
 jobs:
   tests:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
     env:
       QT_QPA_PLATFORM: offscreen
     steps:
@@ -18,9 +22,72 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
+          architecture: x64
+      - name: Install Linux Qt native libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libopengl0 libxkbcommon0 libxkbcommon-x11-0 libdbus-1-3 libxcb-cursor0 libnss3 libasound2t64 libpulse0
       - run: python -m pip install -r requirements.txt
-      - run: |
-          python -c "import cat"
-          node --version
-          python -m compileall -q .
-          python -m unittest -v
+      - run: python -c "import cat"
+      - run: node --version
+      - run: python -m compileall -q .
+      - run: python -m unittest -v
+
+  windows-package:
+    needs: tests
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      QT_QPA_PLATFORM: windows
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - run: python -m pip install -r requirements-build-windows.txt
+      - name: Native Windows GUI integration
+        env:
+          DESKTOPCAT_GUI_TESTS: '1'
+        run: python -m unittest -v test_windows_gui
+      - name: Source smoke (Canvas)
+        run: python cat.py --smoke-test --renderer web
+      - name: Source smoke (Raster)
+        run: python cat.py --smoke-test --renderer raster
+      - name: Source smoke (Qt Quick)
+        run: python cat.py --smoke-test --renderer quick
+      - name: Windows benchmark (Canvas)
+        run: python cat.py --renderer web --benchmark --seconds 5
+      - name: Windows benchmark (Raster)
+        run: python cat.py --renderer raster --benchmark --seconds 5
+      - name: Windows benchmark (Qt Quick)
+        run: python cat.py --renderer quick --benchmark --seconds 5
+      - name: Validate benchmark phase coverage and measurements
+        run: python scripts/check-benchmarks.py
+      - name: Preserve benchmark diagnostics
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: DesktopCat-Windows-benchmarks
+          path: benchmark_*.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Record dependency versions
+        run: python -m pip freeze
+      - name: Build Windows x64 portable ZIP
+        shell: pwsh
+        run: ./scripts/build-windows.ps1
+      - name: Smoke-test extracted portable ZIP
+        shell: pwsh
+        run: ./scripts/test-windows-package.ps1
+      - name: Upload verified Windows build
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: DesktopCat-Windows-x64
+          path: |
+            dist/windows/DesktopCat-Windows-x64.zip
+            dist/windows/DesktopCat-Windows-x64.zip.sha256
+          if-no-files-found: error
+          retention-days: 30

@@ -5,6 +5,7 @@ import random
 import time
 import shutil
 import subprocess
+import sys
 from collections import deque
 from functools import lru_cache
 from settings import Preferences, SettingsDialog, SKINS
@@ -16,6 +17,9 @@ from PySide6.QtWidgets import QApplication, QWidget, QSystemTrayIcon, QMenu
 @lru_cache(maxsize=256)
 def key_label(code, enabled=True):
     if not enabled: return "•"
+    if sys.platform == "win32":
+        from input_windows import key_label as windows_key_label
+        return windows_key_label(code)
     from evdev import ecodes as E
     name = E.KEY.get(code, "")
     if not isinstance(name, str): return "•"
@@ -58,6 +62,7 @@ class Cat(QWidget):
         self.previous = QCursor.pos(); self.old_keys = set(); self.old_buttons = 0
         self.display = None
         self.linux_input = None
+        self.windows_input = None
         self.raw_cursor = self.previous
         self.last_qt_cursor = self.previous
         if args.evdev and not args.demo:
@@ -65,6 +70,10 @@ class Cat(QWidget):
             self.linux_input = LinuxInput(args.input_device, self.on_input, self)
             if not self.linux_input.devices:
                 print('No readable input devices. See README.', flush=True)
+        elif sys.platform == "win32":
+            # The Windows backend is started only when the pet is shown and
+            # global input has been explicitly enabled.
+            pass
         elif not args.demo:
             from Xlib import display
             self.display = display.Display()
@@ -74,7 +83,7 @@ class Cat(QWidget):
         icon = QPixmap(48,48); icon.fill(Qt.GlobalColor.transparent)
         ip=QPainter(icon); ip.setBrush(QColor('#080809')); ip.setPen(Qt.PenStyle.NoPen); ip.drawEllipse(4,8,40,36); ip.setBrush(QColor('#c9ef55')); ip.drawEllipse(12,21,9,12); ip.drawEllipse(27,21,9,12); ip.end()
         self.tray.setIcon(QIcon(icon)); self.tray.setToolTip('Desktop Cat')
-        menu=QMenu(self); menu.addAction('Настройки',self.open_settings); menu.addAction('Показать / скрыть',self.toggle_visible); menu.addAction('Выход',QApplication.instance().quit); self.tray.setContextMenu(menu); self.tray.show()
+        menu=QMenu(self); self.tray_menu=menu; menu.addAction('Настройки',self.open_settings); menu.addAction('Показать / скрыть',self.toggle_visible); menu.addAction('Выход',QApplication.instance().quit); self.tray.setContextMenu(menu); self.tray.show()
         self.tray.activated.connect(lambda reason: self.open_settings() if reason==QSystemTrayIcon.ActivationReason.DoubleClick else None)
         self.apply_settings()
     def open_settings(self):
@@ -135,6 +144,7 @@ class Cat(QWidget):
         self.closing = True
         self.timer.stop()
         if self.linux_input: self.linux_input.close()
+        if self.windows_input: self.windows_input.close()
         if self.display: self.display.close()
         if self.audio_process and self.audio_process.poll() is None: self.audio_process.terminate()
         super().closeEvent(event)
@@ -148,6 +158,10 @@ class Cat(QWidget):
         if self.sound and self.sound.isLoaded():
             self.sound.stop(); self.sound.play(); return
         if self.prefs.values['volume']==0: return
+        if sys.platform == "win32":
+            if self.sound:
+                self.sound.stop(); self.sound.play()
+            return
         path = str(Path(__file__).with_name('purr.wav'))
         for player in ('paplay', 'pw-play', 'aplay'):
             if shutil.which(player):

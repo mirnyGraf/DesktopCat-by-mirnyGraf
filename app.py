@@ -7,7 +7,7 @@ from PySide6.QtWidgets import QApplication,QWidget,QSystemTrayIcon
 from cat import Cat,key_label
 from player import Bridge,RasterPlayer,ROOT
 from engine import Actions,typing_clip
-from settings import SettingsDialog
+from settings import SettingsDialog,Preferences
 
 class ClipCat(Cat):
     def __init__(self,args):
@@ -42,16 +42,53 @@ class ClipCat(Cat):
         self.ready=True;
         if args.benchmark:self.prefs.values.update(scale=100,opacity=100,profile='Balanced',mute=True,show_keys=True,coat='black',style='ink')
         self.apply_settings();self.play('idle');print('Renderer:',args.renderer,flush=True)
+        if sys.platform == 'win32' and not args.benchmark and not getattr(args,'smoke_test',False):
+            self.global_action=self.tray_menu.addAction('Реакция на ввод в других окнах')
+            self.global_action.setCheckable(True)
+            self.global_action.setChecked(not args.demo)
+            self.global_action.toggled.connect(self.toggle_global_input)
+            if not args.demo:self.prepare_windows_input()
         if args.stats:self.stats_timer.start(5000)
+    def prepare_windows_input(self):
+        if self.windows_input is None:
+            from input_windows import WindowsInput
+            self.windows_input=WindowsInput(self.on_input,self,show_keys=lambda: bool(self.args.show_keys))
+        return self.windows_input
+
+    def toggle_global_input(self, enabled):
+        # A check in the tray is explicit opt-in, not persisted across launches.
+        was_visible=self.isVisible()
+        if was_visible:self.hide()
+        if enabled:self.prepare_windows_input()
+        elif self.windows_input:self.windows_input.close()
+        self.args.demo=not enabled
+        self.setWindowFlag(Qt.WindowType.WindowDoesNotAcceptFocus, enabled)
+        if was_visible:self.show()
+
+    def start_windows_input(self):
+        if self.windows_input and not self.args.demo:
+            if self.windows_input.start():
+                self.poll_timer.start(50)  # logical cursor; also supports touchpads
+            else:
+                msg='Не удалось подключить глобальный ввод: '+str(self.windows_input.last_error)
+                print(msg,flush=True)
+                self.tray.showMessage('Desktop Cat',msg,QSystemTrayIcon.MessageIcon.Warning)
+                # Revert consent indicator and focus behaviour; no retry loop.
+                if hasattr(self,'global_action'):
+                    QTimer.singleShot(0,lambda: self.global_action.setChecked(False) if not self.closing else None)
+
     def count_frame(self):self.rendered+=1
     def open_settings(self):
         if getattr(self,'settings_open',False):return
         self.settings_open=True
+        if self.windows_input:
+            self.windows_input.close();self.poll_timer.stop()
         try:
             if self.web:self.web.set_active(False)
             SettingsDialog(self).exec()
         finally:
             self.settings_open=False
+            if self.isVisible():self.start_windows_input()
             if self.web:self.web.set_active(self.isVisible())
     def web_failed(self,reason=''):
         if not self.web or getattr(self,'web_failed_done',False):return
@@ -86,6 +123,7 @@ class ClipCat(Cat):
             self.linux_input.start()
         if self.display:
             self.poll_timer.start(50)
+        if not getattr(self,"settings_open",False):self.start_windows_input()
         if self.web:
             super().show();self.web.view.show();self.web.set_active(True)
             return
@@ -97,6 +135,7 @@ class ClipCat(Cat):
         if not self.ready:return super().hide()
         self.shown=False;self.idle_timer.stop();self.gaze_timer.stop();self.poll_timer.stop()
         if self.linux_input:self.linux_input.close()
+        if self.windows_input:self.windows_input.close()
         if self.web:
             self.web.set_active(False);self.web.view.hide();super().hide();return
         self.actions.reset();self.bridge.clear();self.play('idle')
@@ -108,7 +147,7 @@ class ClipCat(Cat):
         QWidget.showEvent(self,e)
         if self.ready:self.input_shape(self.winId())
     def input_shape(self,wid):
-        if self.args.demo or self.args.benchmark:return
+        if self.args.demo or self.args.benchmark or sys.platform == "win32":return
         try:
             from Xlib import display,X
             from Xlib.ext import shape
@@ -190,10 +229,11 @@ class ClipCat(Cat):
     def on_input(self,presses,clicks,dx,dy,moved):
         if not self.ready or not self.isVisible():return
         for code in presses:
-            self.press(key_label(code) if self.args.show_keys else None)
+            self.press(key_label(code) if self.args.show_keys and code is not None else None)
         if clicks:self.mouse_action(clicks[-1])
         if moved:
-            self.pending_dx+=dx;self.pending_dy+=dy;self.pending_move=True
+            if sys.platform != "win32":
+                self.pending_dx+=dx;self.pending_dy+=dy;self.pending_move=True
             if not self.gaze_timer.isActive():self.gaze_timer.start(50)
             if not self.web and not presses and time.monotonic()-self.last_mouse_action>.35 and self.actions.current not in ('pet','mouse'):self.mouse_action('')
     def mouse_action(self,b):
@@ -216,6 +256,11 @@ class ClipCat(Cat):
             self.web.set_gaze(gx,gy);return
         p=self.mapFromGlobal(self.raw_cursor);self.bridge.set_gaze(round(max(-6,min(6,(p.x()/self.scale-178)/42))),round(max(-5,min(5,(p.y()/self.scale-100)/50))))
     def poll_input(self):
+        if self.windows_input and self.windows_input.active:
+            if QCursor.pos()!=self.last_qt_cursor:
+                if self.web:self.web.mouse_activity()
+                self.gaze_update()
+            return
         if not self.display:return
         try:
             bitmap=self.display.query_keymap();down={i*8+j for i,b in enumerate(bitmap) for j in range(8) if (b if isinstance(b,int) else ord(b))&(1<<j)}
@@ -280,6 +325,9 @@ class ClipCat(Cat):
                 return
         self.drag_pet=False
         self.mouse_action({Qt.MouseButton.LeftButton:'L',Qt.MouseButton.RightButton:'R',Qt.MouseButton.MiddleButton:'M'}.get(e.button(),'L'))
+    def wheelEvent(self,e):
+        if self.args.demo:self.mouse_action("W")
+        super().wheelEvent(e)
     def paintEvent(self,e):
         if self.player:self.player.paint()
     def closeEvent(self,e):
@@ -392,6 +440,27 @@ class Benchmark:
 
 
 def rss_mib():
+    if sys.platform == 'win32':
+        import ctypes
+        from ctypes import wintypes
+        class Counters(ctypes.Structure):
+            _fields_=[('cb',wintypes.DWORD),('PageFaultCount',wintypes.DWORD)]+[
+                (name,ctypes.c_size_t) for name in (
+                    'PeakWorkingSetSize','WorkingSetSize','QuotaPeakPagedPoolUsage',
+                    'QuotaPagedPoolUsage','QuotaPeakNonPagedPoolUsage','QuotaNonPagedPoolUsage',
+                    'PagefileUsage','PeakPagefileUsage')]
+        try:
+            k=ctypes.WinDLL('kernel32',use_last_error=True)
+            k.GetCurrentProcess.restype=wintypes.HANDLE
+            fun=ctypes.WinDLL('psapi',use_last_error=True).GetProcessMemoryInfo
+            fun.argtypes=[wintypes.HANDLE,ctypes.POINTER(Counters),wintypes.DWORD]
+            fun.restype=wintypes.BOOL
+            counters=Counters();counters.cb=ctypes.sizeof(counters)
+            if fun(k.GetCurrentProcess(),ctypes.byref(counters),counters.cb):
+                return counters.WorkingSetSize/1048576
+        except (OSError,ValueError):
+            pass
+        return 0.0
     try:
         for line in Path('/proc/self/status').read_text().splitlines():
             if line.startswith('VmRSS:'):
@@ -406,7 +475,11 @@ def main():
     p.add_argument('--evdev', action='store_true')
     p.add_argument('--input-device', action='append', default=[], metavar='PATH',
                    help='evdev device to read; repeat for each device')
-    p.add_argument('--demo', action='store_true')
+    modes=p.add_mutually_exclusive_group()
+    modes.add_argument('--demo', action='store_true')
+    modes.add_argument('--global-input', action='store_true',
+                       help='Windows: opt in to global keyboard/mouse activity')
+    p.add_argument('--smoke-test', action='store_true',help='validate selected renderer and exit')
     p.add_argument('--monitor', type=int)
     p.add_argument('--show-keys', action=argparse.BooleanOptionalAction)
     p.add_argument('--mute', action='store_true', default=None)
@@ -415,6 +488,19 @@ def main():
     p.add_argument('--benchmark', action='store_true')
     p.add_argument('--seconds', type=int, default=30)
     a = p.parse_args()
+    if sys.platform == 'win32':
+        if a.evdev or a.input_device:p.error('evdev is Linux-only')
+        a.demo=not a.global_input
+    elif a.global_input:p.error('--global-input is Windows-only')
+    if a.smoke_test:
+        if a.benchmark or a.global_input or a.settings:
+            p.error('--smoke-test cannot be combined with benchmark/global-input/settings')
+        a.demo=True;a.evdev=False;a.mute=True;a.show_keys=False
+        if a.renderer=='auto':a.renderer='web'
+        # Use a separate temporary INI root; never write normal user settings.
+        import tempfile
+        smoke_dir=tempfile.TemporaryDirectory()
+        Preferences.test_ini=Path(smoke_dir.name)/"settings.ini"
     if a.evdev and not a.input_device and not (a.demo or a.benchmark):
         p.error('--evdev requires at least one --input-device PATH')
     if a.input_device and not a.evdev:
@@ -424,11 +510,37 @@ def main():
     if a.benchmark and a.renderer=='auto':a.renderer='raster'
     requested_renderer = a.renderer
     app=QApplication([]);app.setQuitOnLastWindowClosed(False);c=ClipCat(a)
-    if a.benchmark and a.renderer != requested_renderer:
+    if (a.benchmark or a.smoke_test) and a.renderer != requested_renderer:
         c.close()
         return 1
     app.aboutToQuit.connect(c.close);c.show()
     if a.settings:QTimer.singleShot(0,c.open_settings)
     if a.benchmark:bench=Benchmark(c,a.seconds)
+    if a.smoke_test:
+        deadline=time.monotonic()+22
+        state={'started':False,'style':0,'frames':0}
+        styles=('ink','pixel','anime')
+        timer=QTimer(c)
+        def finish(code):
+            timer.stop()
+            app.exit(code)
+        def step():
+            if time.monotonic()>deadline or c.args.renderer!=requested_renderer:
+                finish(1);return
+            if c.web:
+                if not c.web.loaded:return
+                if state['style']<len(styles):
+                    if state['started'] and c.frame_count<=state['frames']:return
+                    c.prefs.values['style']=styles[state['style']]
+                    c.web.apply_settings()
+                    c.press(None);c.mouse_action('L')
+                    state.update(started=True,frames=c.frame_count,style=state['style']+1)
+                    return
+                if c.frame_count<=state['frames']:return
+            elif c.frame_count<1:return
+            c.hide();c.show()
+            if c.isVisible():finish(0)
+            else:finish(1)
+        timer.timeout.connect(step);timer.start(500)
     return app.exec()
 if __name__=='__main__':sys.exit(main())
