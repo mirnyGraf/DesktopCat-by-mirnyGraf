@@ -14,6 +14,7 @@ from unittest.mock import patch
 
 NATIVE_GUI = sys.platform == 'win32' and os.environ.get('DESKTOPCAT_GUI_TESTS') == '1'
 if NATIVE_GUI:
+    from shiboken6 import isValid
     from PySide6.QtCore import QEvent, QPoint, QPointF, QSettings, QTimer, Qt
     from PySide6.QtGui import QMouseEvent
     from PySide6.QtTest import QTest
@@ -169,7 +170,7 @@ class WindowsGuiAcceptance(unittest.TestCase):
     def test_settings_dialog_persistence_profiles_and_geometry(self):
         cat = self.start_cat()
         dialog = SettingsDialog(cat)
-        self.addCleanup(dialog.deleteLater)
+        self.addCleanup(lambda: dialog.deleteLater() if isValid(dialog) else None)
         selections = {'style': 'anime', 'coat': 'black', 'eyes': 'green',
                       'keyboard': 'mint', 'mouse_color': 'rose',
                       'accessory': 'bow', 'prop': 'tree'}
@@ -360,7 +361,9 @@ class WindowsGuiAcceptance(unittest.TestCase):
         self.assertIsNotNone(cat.player)
         self.assertTrue(cat.isVisible())
         self.assertTrue(stage._closed)
-        self.assertFalse(stage.frames_timer.isActive())
+        # The timer belongs to the deleted WebEngine view. Destruction or a
+        # stopped, still-valid timer both satisfy the shutdown contract.
+        self.assertTrue(not isValid(stage.frames_timer) or not stage.frames_timer.isActive())
         cat.press('Q')
         self.assertEqual(cat.bridge.key, {})
         self.assertTrue(cat.bridge.clip['name'])
