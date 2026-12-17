@@ -1,0 +1,988 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Desktop Cat — 4 стилевых прототипа</title>
+<style>
+  :root{
+    --bg:#17171a; --panel:#222228; --panel2:#2b2b33; --text:#f3ede4; --muted:#b9b1a6;
+    --accent:#e7b45f; --line:#3a3a45;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:radial-gradient(1200px 700px at 50% -10%,#2b2a31 0,#17171a 60%);color:var(--text);font-family:"Segoe UI",system-ui,-apple-system,"DejaVu Sans",sans-serif}
+  header{max-width:1500px;margin:0 auto;padding:26px 22px 8px}
+  h1{font-size:clamp(22px,3vw,34px);margin:0 0 6px;letter-spacing:.02em;font-weight:750}
+  .lead{margin:0;color:var(--muted);font-size:14px;line-height:1.5;max-width:1050px}
+  .lead b{color:#f3ede4;font-weight:600}
+  .toolbar{position:sticky;top:0;z-index:10;background:rgba(23,23,26,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);margin-top:14px;padding:10px 22px}
+  .toolbar-inner{max-width:1500px;margin:0 auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .group{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .group+.group{border-left:1px solid var(--line);padding-left:10px;margin-left:2px}
+  button{font:inherit;font-size:13px;color:var(--text);background:var(--panel);border:1px solid var(--line);padding:7px 11px;border-radius:999px;cursor:pointer;transition:.15s}
+  button:hover{border-color:#5b5b69;background:var(--panel2)}
+  button.active{background:var(--accent);color:#1d1a16;border-color:var(--accent);font-weight:650}
+  button.ghost{border-style:dashed}
+  label.chk{font-size:13px;color:var(--muted);display:inline-flex;align-items:center;gap:5px;cursor:pointer;user-select:none}
+  .hint{font-size:12px;color:var(--muted);margin-left:auto}
+  main{max-width:1500px;margin:0 auto;padding:18px 22px 40px}
+  .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+  @media(max-width:1050px){.grid{grid-template-columns:1fr}}
+  .grid[data-view="origami"] .card:not([data-style="origami"]),
+  .grid[data-view="ink"] .card:not([data-style="ink"]),
+  .grid[data-view="pixel"] .card:not([data-style="pixel"]),
+  .grid[data-view="plush"] .card:not([data-style="plush"]){display:none}
+  .grid[data-view="origami"],.grid[data-view="ink"],.grid[data-view="pixel"],.grid[data-view="plush"]{grid-template-columns:minmax(0,760px);justify-content:center}
+  .card{background:linear-gradient(180deg,#25252c,#1f1f25);border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 16px 40px rgba(0,0,0,.28)}
+  .card-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:13px 16px 8px}
+  .card-title{font-size:15px;font-weight:700;letter-spacing:.03em}
+  .card-sub{font-size:12px;color:var(--muted);text-align:right}
+  .stage{position:relative;margin:0 12px;border-radius:13px;overflow:hidden;border:1px solid rgba(255,255,255,.08);background:#111;cursor:crosshair}
+  .stage svg{display:block;width:100%;height:auto;user-select:none}
+  .card-foot{padding:11px 16px 15px;display:flex;flex-wrap:wrap;gap:6px}
+  .tag{font-size:11px;color:#ddd2c3;background:#2e2e37;border:1px solid #3d3d49;border-radius:999px;padding:3px 8px}
+  .tag.style{color:#1d1a16;background:var(--accent);border-color:var(--accent);font-weight:650}
+  footer{max-width:1500px;margin:0 auto;padding:0 22px 34px;color:var(--muted);font-size:12px;line-height:1.55}
+  footer code{background:#25252c;border:1px solid var(--line);padding:1px 5px;border-radius:5px;color:#eadfce}
+  .note{background:#202027;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Desktop Cat — 4 абсолютно разных стиля</h1>
+  <p class="lead">Прототипы для согласования. <b>Механизм сохранён:</b> лапы тянутся к клавишам и мыши, глаза следят за курсором и закрываются при моргании/поглаживании, хвост качается, корпус наклоняется за мышью, при поглаживании появляются улыбка и сердце. Меняется именно визуальный язык и силуэт, а не окрас. Наведите курсор на сцену — глаза следят за ним.</p>
+</header>
+
+<div class="toolbar">
+  <div class="toolbar-inner">
+    <div class="group" id="actions">
+      <button data-action="auto" class="active">Авто-демо</button>
+      <button data-action="idle">Покой</button>
+      <button data-action="breath">Дыхание</button>
+      <button data-action="blink">Моргание</button>
+      <button data-action="tail">Хвост</button>
+      <button data-action="typing">Печать</button>
+      <button data-action="mouse">Мышь</button>
+      <button data-action="pet">Погладить</button>
+    </div>
+    <div class="group" id="views">
+      <button data-view="all" class="active">Все 4</button>
+      <button data-view="origami">Оригами</button>
+      <button data-view="ink">Тушь</button>
+      <button data-view="pixel">Пиксель</button>
+      <button data-view="plush">Плюш</button>
+    </div>
+    <div class="group">
+      <label class="chk"><input type="checkbox" id="pause"> Пауза</label>
+    </div>
+    <span class="hint">Наведите мышь на сцену: взгляд следует за курсором</span>
+  </div>
+</div>
+
+<main>
+  <div class="grid" id="grid" data-view="all"></div>
+</main>
+
+<footer>
+  <div class="note"><b>Как это связано с приложением v1.1.</b> Каждый прототип — это тот же набор каналов анимации, что и в текущем коте: <code>head/body lean + bob</code>, <code>closed</code>, <code>gaze x/y</code>, <code>paw reach L/R</code> (lower / normal / upper row), <code>mouse reach</code>, <code>tail phase</code>, <code>pet smile + heart</code>, <code>key bubble</code>. После выбора стиля эти позы можно запечь в те же 12 клипов × 5 окрасов или подключать как векторный рендерер.</div>
+  <div>Прототип интерактивный, автономный (без внешних файлов и сети). Файл: <code>prototypes/index.html</code>.</div>
+</footer>
+
+<script>
+(() => {
+'use strict';
+const SVGNS = 'http://www.w3.org/2000/svg';
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const fmt = n => (Math.round(n * 100) / 100);
+const lerp = (a, b, t) => a + (b - a) * t;
+const lerpP = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)];
+const REST_L = [153, 228];
+const REST_R = [204, 228];
+const SHOULDER_L = [145, 170];
+const SHOULDER_R = [211, 170];
+const GRID_CX = 25, GRID_CY = 25, GRID_S = 5; // pixel cat: screen = 25 + cell*5
+
+// ---------- pose / animation channels ----------
+const DUR = { breath: 1.2, blink: 0.8, tail: 1.2, key: 0.35, mouse: 0.9, pet: 2.4 };
+const TYPE_KEYS = [
+  { label: 'Q', side: 'R', row: 'upper' },
+  { label: 'P', side: 'L', row: 'upper' },
+  { label: 'A', side: 'R', row: 'normal' },
+  { label: 'L', side: 'L', row: 'normal' },
+  { label: 'Z', side: 'R', row: 'lower' },
+  { label: 'M', side: 'L', row: 'lower' },
+];
+const ROW_Y = { lower: 256, normal: 269, upper: 282 };
+
+function basePose() {
+  return {
+    bob: 0, lean: 0, closed: false, gx: 0, gy: 0,
+    pawL: REST_L.slice(), pawR: REST_R.slice(),
+    tail: 0, smile: false, heart: false,
+    bubble: null, mouseBtn: false, mouseAlpha: 0
+  };
+}
+function applyAction(p, action, t) {
+  if (action === 'breath') {
+    const u = ((t % DUR.breath) + DUR.breath) % DUR.breath / DUR.breath;
+    p.bob = Math.round(2 * Math.sin(Math.PI * u));
+  } else if (action === 'blink') {
+    const u = ((t % DUR.blink) + DUR.blink) % DUR.blink / DUR.blink;
+    p.closed = u > 0.25 && u < 0.75;
+  } else if (action === 'tail') {
+    const u = ((t % DUR.tail) + DUR.tail) % DUR.tail / DUR.tail;
+    p.tail = 9 * Math.sin(2 * Math.PI * u);
+  } else if (action === 'typing') {
+    const total = DUR.key * TYPE_KEYS.length;
+    const u = ((t % total) + total) % total;
+    const idx = Math.floor(u / DUR.key);
+    const k = TYPE_KEYS[idx];
+    const local = (u - idx * DUR.key) / DUR.key;
+    const amp = Math.sin(Math.PI * local);
+    const target = [k.side === 'L' ? 135 : 235, ROW_Y[k.row]];
+    if (k.side === 'L') p.pawL = lerpP(REST_L, target, amp);
+    else p.pawR = lerpP(REST_R, target, amp);
+    p.bubble = { label: k.label, x: k.side === 'L' ? 142 : 214, progress: local, side: k.side };
+  } else if (action === 'mouse') {
+    const u = ((t % DUR.mouse) + DUR.mouse) % DUR.mouse / DUR.mouse;
+    const amp = Math.sin(Math.PI * u);
+    p.pawL = lerpP(REST_L, [66, 271], amp);
+    p.lean = -30 * amp;
+    p.mouseBtn = u > 0.32 && u < 0.78;
+    p.mouseAlpha = p.mouseBtn ? 1 : 0;
+  } else if (action === 'pet') {
+    const u = ((t % DUR.pet) + DUR.pet) % DUR.pet / DUR.pet;
+    p.closed = u > 0.08 && u < 0.9;
+    p.lean = 2 * Math.sin(2 * Math.PI * u);
+    p.smile = true;
+    p.heart = true;
+  }
+}
+const AUTO_SEQ = [
+  ['idle', 0.7], ['breath', DUR.breath], ['blink', DUR.blink], ['tail', DUR.tail],
+  ['typing', DUR.key * TYPE_KEYS.length], ['mouse', DUR.mouse], ['pet', DUR.pet]
+];
+const AUTO_TOTAL = AUTO_SEQ.reduce((s, x) => s + x[1], 0);
+function applyAuto(p, t) {
+  let u = ((t % AUTO_TOTAL) + AUTO_TOTAL) % AUTO_TOTAL;
+  for (const [name, dur] of AUTO_SEQ) {
+    if (u < dur) { applyAction(p, name, u); return; }
+    u -= dur;
+  }
+}
+function poseFor(action, t, card) {
+  const p = basePose();
+  if (action === 'auto') applyAuto(p, t);
+  else if (action !== 'idle') applyAction(p, action, t);
+  if (card.gaze) {
+    p.gx = card.gaze[0]; p.gy = card.gaze[1];
+  } else {
+    p.gx = 1.8 * Math.sin(t * 0.9 + card.index * 1.7);
+    p.gy = 1.1 * Math.sin(t * 0.63 + card.index * 2.3);
+  }
+  return p;
+}
+
+// ---------- shared helpers ----------
+function setDisplay(el, on) { el.setAttribute('display', on ? 'inline' : 'none'); }
+function setOpacity(el, v) { el.setAttribute('opacity', fmt(v)); }
+function setTransform(el, s) { el.setAttribute('transform', s); }
+function bubbleAlpha(b) { return b.progress < 0.78 ? 1 : Math.max(0, (1 - b.progress) / 0.22); }
+function drawOrigamiKeyboard() {
+  let s = '<g class="kb">';
+  s += '<polygon points="79,252 319,252 326,302 73,302" fill="#e2d4bc" stroke="#232838" stroke-width="2" stroke-linejoin="miter"/>';
+  for (let r = 0; r < 4; r++) {
+    for (let c = 0; c < 11; c++) {
+      const w = 19, h = 7.2;
+      const x = 86 + c * 21.1 + r * 0.7;
+      const y = 258 + r * 9.6;
+      s += `<polygon points="${fmt(x)},${fmt(y)} ${fmt(x + w)},${fmt(y)} ${fmt(x + w + 1)},${fmt(y + h)} ${fmt(x + 1)},${fmt(y + h)}" fill="#f8f1e4" stroke="#b5a48a" stroke-width=".8"/>`;
+    }
+  }
+  s += '</g>';
+  s += `<g class="mouse">
+    <polygon points="43,260 63,251 88,258 88,292 80,301 51,301 43,292" fill="#e2d4bc" stroke="#232838" stroke-width="2" stroke-linejoin="miter"/>
+    <path d="M66 251 L66 301" stroke="#232838" stroke-width="1.4" opacity=".65"/>
+    <path d="M43 273 L88 273" stroke="#232838" stroke-width="1.2" opacity=".55"/>
+    <polygon class="mouse-hl" points="44,261 63,253 65,253 65,272 44,272" fill="#e05a3a" opacity="0"/>
+    <circle cx="66" cy="264" r="3" fill="#232838" opacity=".55"/>
+  </g>`;
+  return s;
+}
+function drawInkKeyboard() {
+  let s = '<g class="kb"><rect x="79" y="253" width="246" height="48" rx="12" fill="#161513" opacity=".92"/>';
+  for (let r = 0; r < 4; r++) {
+    for (let c = 0; c < 10; c++) {
+      const x = 89 + c * 22 + (r % 2) * 1.2;
+      const y = 259 + r * 9.4;
+      s += `<rect x="${x}" y="${fmt(y)}" width="17" height="6" rx="2.5" fill="#efe7d6" opacity="${r === 1 && c === 4 ? .38 : .26}"/>`;
+    }
+  }
+  s += '</g>';
+  s += `<g class="mouse">
+    <path d="M48 275 C43 260 56 251 68 252 C81 253 90 263 87 280 C85 293 78 301 66 300 C54 299 50 291 48 275 Z" fill="#161513"/>
+    <path d="M55 259 C60 255 68 254 74 256" stroke="#efe7d6" stroke-width="2" fill="none" opacity=".35" stroke-linecap="round"/>
+    <path class="mouse-hl" d="M50 271 C50 262 57 256 66 255 L66 270 Z" fill="#c8462f" opacity="0"/>
+    <path d="M66 255 L66 298" stroke="#efe7d6" stroke-width="1.1" opacity=".22" stroke-linecap="round"/>
+  </g>`;
+  return s;
+}
+function pixelBlock(x, y, w, h, fill, outline) {
+  return outline ? `<rect x="${x - 1}" y="${y - 1}" width="${w + 2}" height="${h + 2}" fill="${outline}"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`
+                 : `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`;
+}
+function drawPixelKeyboard() {
+  let s = '<g shape-rendering="crispEdges">';
+  s += '<g transform="translate(75 250) scale(5)">';
+  s += pixelBlock(1, 1, 48, 9, '#27324e', '#0d1320');
+  s += '<rect x="2" y="2" width="46" height="7" fill="#1c253c"/>';
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 10; c++) {
+    const active = (r === 2 && c === 4);
+    s += `<rect x="${4 + c * 4}" y="${2 + r * 2}" width="3" height="1" fill="${active ? '#ffb86b' : '#657ba9'}"/>`;
+  }
+  s += '</g>';
+  s += '<g class="mouse" transform="translate(40 250) scale(5)">';
+  s += pixelBlock(1, 1, 8, 9, '#3c4a6e', '#0d1320');
+  s += '<rect x="2" y="2" width="3" height="3" fill="#7189b8"/>';
+  s += '<rect class="mouse-hl" x="2" y="2" width="3" height="3" fill="#ffb86b" opacity="0"/>';
+  s += '<rect x="6" y="2" width="2" height="3" fill="#7189b8"/>';
+  s += '<rect x="4" y="3" width="1" height="2" fill="#8ee7df"/>';
+  s += '<rect x="2" y="7" width="6" height="1" fill="#2a3450"/>';
+  s += '</g></g>';
+  return s;
+}
+function drawPlushKeyboard() {
+  let s = '<g class="kb">';
+  s += '<rect x="75" y="251" width="250" height="54" rx="14" fill="#8fa98b" stroke="#5c4a42" stroke-width="2.5"/>';
+  s += '<rect x="82" y="256" width="236" height="44" rx="10" fill="none" stroke="#f5e7d3" stroke-width="1.5" stroke-dasharray="4 4" opacity=".72"/>';
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 10; c++) {
+    const x = 90 + c * 22 + (r % 2) * 2;
+    const y = 260 + r * 9.2;
+    s += `<rect x="${x}" y="${fmt(y)}" width="17" height="6.5" rx="2.2" fill="#f2e2cc" stroke="#6e5448" stroke-width=".7"/>
+          <path d="M${x + 3} ${fmt(y + 3.3)} H${x + 14}" stroke="#c7ab90" stroke-width="1" stroke-linecap="round" opacity=".7"/>`;
+  }
+  s += '</g>';
+  s += `<g class="mouse">
+    <path d="M46 277 C43 260 55 252 66 252 C79 252 89 263 87 279 C85 293 77 301 66 300 C55 299 48 291 46 277 Z" fill="#c97862" stroke="#5c4a42" stroke-width="2.4"/>
+    <path d="M52 282 C51 268 60 259 70 258" stroke="#f5e7d3" stroke-width="1.4" stroke-dasharray="4 4" fill="none" opacity=".8" stroke-linecap="round"/>
+    <path class="mouse-hl" d="M49 273 C49 263 56 256 66 255 L66 270 Z" fill="#f7d8c7" opacity="0"/>
+    <path d="M66 255 L66 298" stroke="#7a4e43" stroke-width="1.2" opacity=".55"/>
+    <circle cx="66" cy="266" r="4" fill="#f4d7c2" stroke="#7a4e43" stroke-width="1.2"/>
+  </g>`;
+  return s;
+}
+
+// ---------- STYLE 1: ORIGAMI ----------
+function buildOrigami() {
+  return `
+  <rect width="360" height="320" fill="#f1e7d6"/>
+  <g opacity=".55" stroke="#d8c9b0" stroke-width="1" fill="none">
+    <path d="M0 292 H360"/><path d="M0 36 L112 0"/><path d="M270 0 L360 28"/><path d="M0 190 L34 320"/>
+    <path d="M360 114 L316 0"/><path d="M278 320 L360 270"/>
+  </g>
+  ${drawOrigamiKeyboard()}
+  <ellipse cx="178" cy="272" rx="90" ry="9" fill="#2b3143" opacity=".13"/>
+  <g class="origami-cat">
+    <g class="tail">
+      <polygon points="214,198 244,185 258,169 264,150 276,141 281,151 271,164 265,185 249,204 219,214" fill="#f6efe1" stroke="#232838" stroke-width="2.3" stroke-linejoin="miter"/>
+      <polygon points="219,214 249,204 265,185 271,164 281,151 276,146 267,158 261,179 246,198 218,207" fill="#d9c9ae" stroke="none"/>
+      <path d="M218 204 L249 188 L265 166 L272 148" stroke="#a89880" stroke-width="1.5" fill="none" stroke-linejoin="miter"/>
+      <polygon points="264,150 276,141 281,151 271,164" fill="#e05a3a" stroke="#232838" stroke-width="2.3" stroke-linejoin="miter"/>
+    </g>
+    <g class="pelvis">
+      <polygon points="124,262 116,232 126,208 150,190 206,190 229,210 239,240 232,262 210,270 146,270" fill="#eadcc4" stroke="#232838" stroke-width="2.4" stroke-linejoin="miter"/>
+      <path d="M150 190 L178 224 L206 190 M178 224 L178 270 M126 208 L150 232 L124 262 M229 210 L206 232 L232 262" fill="none" stroke="#b6a58a" stroke-width="1.4"/>
+      <polygon points="120,262 126,247 158,249 162,263 154,272 128,272" fill="#f6efe1" stroke="#232838" stroke-width="2.2" stroke-linejoin="miter"/>
+      <polygon points="196,263 200,249 230,248 235,261 228,272 202,272" fill="#f6efe1" stroke="#232838" stroke-width="2.2" stroke-linejoin="miter"/>
+      <path d="M135 252 L133 263 M144 252 L143 263 M211 252 L212 263 M220 252 L222 263" stroke="#232838" stroke-width="1.3" fill="none"/>
+    </g>
+    <g class="upper">
+      <polygon points="139,146 211,146 226,178 219,219 200,238 153,238 132,218 126,180" fill="#f6efe1" stroke="#232838" stroke-width="2.4" stroke-linejoin="miter"/>
+      <polygon points="211,146 226,178 219,219 200,238 184,238 196,205 192,170" fill="#d9c9ae" stroke="none"/>
+      <polygon points="178,178 190,199 178,225 166,199" fill="#fff9ec" stroke="#b6a58a" stroke-width="1.4" stroke-linejoin="miter"/>
+      <path d="M178 146 L178 178 M178 178 L149 158 M178 178 L207 158 M150 232 L178 225 L206 232" fill="none" stroke="#b6a58a" stroke-width="1.4"/>
+      <g class="armL">
+        <path class="armL-out" fill="none" stroke="#232838" stroke-width="24" stroke-linejoin="miter" stroke-linecap="butt"/>
+        <path class="armL-fill" fill="none" stroke="#f6efe1" stroke-width="19" stroke-linejoin="miter" stroke-linecap="butt"/>
+        <polygon class="pawL" fill="#f6efe1" stroke="#232838" stroke-width="2.2" stroke-linejoin="miter"/>
+        <path class="pawL-toe" fill="none" stroke="#e05a3a" stroke-width="1.4"/>
+      </g>
+      <g class="armR">
+        <path class="armR-out" fill="none" stroke="#232838" stroke-width="24" stroke-linejoin="miter" stroke-linecap="butt"/>
+        <path class="armR-fill" fill="none" stroke="#f6efe1" stroke-width="19" stroke-linejoin="miter" stroke-linecap="butt"/>
+        <polygon class="pawR" fill="#f6efe1" stroke="#232838" stroke-width="2.2" stroke-linejoin="miter"/>
+        <path class="pawR-toe" fill="none" stroke="#e05a3a" stroke-width="1.4"/>
+      </g>
+      <g class="head">
+        <polygon points="126,76 122,26 160,58" fill="#f6efe1" stroke="#232838" stroke-width="2.4" stroke-linejoin="miter"/>
+        <polygon points="131,66 129,40 148,57" fill="#e05a3a" stroke="none"/>
+        <polygon points="196,58 234,26 230,76" fill="#f6efe1" stroke="#232838" stroke-width="2.4" stroke-linejoin="miter"/>
+        <polygon points="208,57 227,40 225,66" fill="#e05a3a" stroke="none"/>
+        <polygon points="128,72 158,48 198,48 228,72 234,110 214,136 178,146 142,136 122,110" fill="#f6efe1" stroke="#232838" stroke-width="2.4" stroke-linejoin="miter"/>
+        <polygon points="198,48 228,72 234,110 214,136 178,146 196,112 190,78" fill="#ded0b8" stroke="none"/>
+        <path d="M178 48 L178 74 L128 72 M178 74 L228 72 M178 74 L178 112" fill="none" stroke="#b6a58a" stroke-width="1.4"/>
+        <g class="eye-open">
+          <polygon points="150,80 166,88 169,104 158,122 140,124 131,108 134,90" fill="#f2b63c" stroke="#232838" stroke-width="2"/>
+          <polygon points="148,84 160,89 162,98 146,96" fill="#ffd978" opacity=".85"/>
+          <polygon points="141,112 157,114 149,121" fill="#d99427" opacity=".8"/>
+          <polygon points="206,80 222,90 226,108 216,124 198,122 187,104 190,88" fill="#f2b63c" stroke="#232838" stroke-width="2"/>
+          <polygon points="204,84 216,90 218,98 202,96" fill="#ffd978" opacity=".85"/>
+          <polygon points="199,112 215,113 207,121" fill="#d99427" opacity=".8"/>
+          <polygon class="pupilL" fill="#232838"/>
+          <polygon class="pupilR" fill="#232838"/>
+        </g>
+        <g class="eye-closed" display="none">
+          <path d="M134 103 L150 109 L165 101 M189 101 L204 109 L221 102" fill="none" stroke="#232838" stroke-width="3.6" stroke-linecap="butt"/>
+        </g>
+        <polygon points="171,121 185,121 178,130" fill="#e05a3a" stroke="#232838" stroke-width="1.5" stroke-linejoin="miter"/>
+        <path d="M178 130 L178 136 L167 141 M178 136 L190 141" fill="none" stroke="#232838" stroke-width="1.6"/>
+        <path d="M118 115 L78 108 M118 123 L74 123 M120 131 L80 139 M238 115 L282 108 M238 123 L286 123 M236 131 L280 139" fill="none" stroke="#232838" stroke-width="1.3"/>
+        <path class="pet-smile" d="M165 131 L178 141 L191 131" fill="none" stroke="#e05a3a" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="miter" opacity="0"/>
+      </g>
+    </g>
+    <g class="pet-heart" opacity="0" transform="translate(254 78)">
+      <polygon points="0,12 -14,-2 -13,-14 -4,-17 0,-11 4,-17 13,-14 14,-2" fill="#e05a3a" stroke="#232838" stroke-width="1.8" stroke-linejoin="miter"/>
+      <path d="M0 -6 V8 M-7 -3 L0 0 L7 -3" fill="none" stroke="#fff9ec" stroke-width="1.2"/>
+    </g>
+    <g class="bubble" opacity="0">
+      <polygon points="-17,-18 18,-18 22,6 0,17 -22,6" fill="#fff9ec" stroke="#232838" stroke-width="1.7" stroke-linejoin="miter"/>
+      <text x="0" y="4" text-anchor="middle" font-family="ui-monospace, 'DejaVu Sans Mono', monospace" font-weight="700" font-size="15" fill="#232838"></text>
+    </g>
+  </g>`;
+}
+function origamiRefs(svg) {
+  const q = s => svg.querySelector(s);
+  return {
+    tail: q('.origami-cat .tail'), upper: q('.origami-cat .upper'), head: q('.origami-cat .head'),
+    armLOut: q('.armL-out'), armLFill: q('.armL-fill'), pawL: q('.pawL'), pawLToe: q('.pawL-toe'),
+    armROut: q('.armR-out'), armRFill: q('.armR-fill'), pawR: q('.pawR'), pawRToe: q('.pawR-toe'),
+    eyeOpen: q('.origami-cat .eye-open'), eyeClosed: q('.origami-cat .eye-closed'),
+    pupilL: q('.pupilL'), pupilR: q('.pupilR'), smile: q('.pet-smile'),
+    heart: q('.origami-cat .pet-heart'), bubble: q('.origami-cat .bubble'), bubbleText: q('.origami-cat .bubble text'),
+    mouseHl: q('.origami-cat ~ .mouse .mouse-hl') || svg.querySelector('.mouse .mouse-hl')
+  };
+}
+function updateOrigami(r, p, t) {
+  setTransform(r.tail, `rotate(${fmt(p.tail)} 216 205)`);
+  const ux = p.lean * 0.65, uy = p.bob;
+  setTransform(r.upper, `translate(${fmt(ux)} ${fmt(uy)})`);
+  setTransform(r.head, `translate(${fmt(p.lean * 0.35)} 0)`);
+  const drawArm = (side, paw, sign, start) => {
+    const e = [paw[0] - ux, paw[1] - uy];
+    const dx = e[0] - start[0], dy = e[1] - start[1];
+    const elbow = [start[0] + dx * 0.52 + sign * 13, start[1] + dy * 0.52];
+    const d = `M ${fmt(start[0])} ${fmt(start[1])} L ${fmt(elbow[0])} ${fmt(elbow[1])} L ${fmt(e[0])} ${fmt(e[1])}`;
+    r['arm' + side + 'Out'].setAttribute('d', d); r['arm' + side + 'Fill'].setAttribute('d', d);
+    const pts = [[e[0], e[1] - 11], [e[0] + 12, e[1]], [e[0], e[1] + 11], [e[0] - 12, e[1]]]
+      .map(q => `${fmt(q[0])},${fmt(q[1])}`).join(' ');
+    r['paw' + side].setAttribute('points', pts);
+    r['paw' + side + 'Toe'].setAttribute('d', `M ${fmt(e[0] - 4)} ${fmt(e[1] + 3)} l 0 4 M ${fmt(e[0])} ${fmt(e[1] + 2)} l 0 5 M ${fmt(e[0] + 4)} ${fmt(e[1] + 3)} l 0 4`);
+  };
+  drawArm('L', p.pawL, -1, SHOULDER_L);
+  drawArm('R', p.pawR, 1, SHOULDER_R);
+  setDisplay(r.eyeOpen, !p.closed); setDisplay(r.eyeClosed, p.closed);
+  const pl = [150 + p.gx, 102 + p.gy], pr = [204 + p.gx, 102 + p.gy];
+  r.pupilL.setAttribute('points', `${fmt(pl[0])},${fmt(pl[1] - 11)} ${fmt(pl[0] + 4.5)},${fmt(pl[1])} ${fmt(pl[0])},${fmt(pl[1] + 11)} ${fmt(pl[0] - 4.5)},${fmt(pl[1])}`);
+  r.pupilR.setAttribute('points', `${fmt(pr[0])},${fmt(pr[1] - 11)} ${fmt(pr[0] + 4.5)},${fmt(pr[1])} ${fmt(pr[0])},${fmt(pr[1] + 11)} ${fmt(pr[0] - 4.5)},${fmt(pr[1])}`);
+  setOpacity(r.smile, p.smile ? 1 : 0);
+  setOpacity(r.heart, p.heart ? 1 : 0);
+  setTransform(r.heart, `translate(254 78) scale(${fmt(1 + (p.heart ? 0.06 * Math.sin(t * 5) : 0))})`);
+  setOpacity(r.mouseHl, p.mouseAlpha * 0.78);
+  if (p.bubble) {
+    const b = p.bubble; const al = bubbleAlpha(b);
+    setOpacity(r.bubble, al); r.bubbleText.textContent = b.label;
+    setTransform(r.bubble, `translate(${fmt(clamp(b.x, 118, 242))} ${fmt(218 - 34 * b.progress)})`);
+  } else setOpacity(r.bubble, 0);
+}
+
+// ---------- STYLE 2: SUMI-E INK ----------
+function buildInk() {
+  let keys = '';
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 10; c++) {
+    const x = 89 + c * 22 + (r % 2) * 1.2, y = 259 + r * 9.4;
+    keys += `<rect x="${x}" y="${fmt(y)}" width="17" height="6" rx="2.5" fill="#efe7d6" opacity="${(r === 2 && c === 6) ? .4 : .25}"/>`;
+  }
+  return `
+  <defs>
+    <filter id="ink-rough" x="-12%" y="-12%" width="124%" height="124%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="8" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs>
+  <rect width="360" height="320" fill="#efe7d6"/>
+  <g opacity=".45" fill="none" stroke="#d6c8b2" stroke-width="1">
+    <path d="M18 42 C82 18 130 32 144 58 C158 84 80 102 30 88"/>
+    <path d="M292 252 C330 240 350 272 326 296 C302 316 270 298 280 276"/>
+    <path d="M0 304 H360" opacity=".5"/>
+  </g>
+  <g transform="translate(318 36) rotate(4)">
+    <rect x="-14" y="-14" width="28" height="28" rx="3" fill="#c8462f"/>
+    <path d="M-7 -4 H7 M-7 3 H7 M-2 -8 V8" stroke="#efe7d6" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+  </g>
+  ${drawInkKeyboard()}
+  <ellipse cx="178" cy="270" rx="94" ry="11" fill="#161513" opacity=".1"/>
+  <path d="M72 270 C106 284 246 286 282 268 C250 276 108 279 72 270 Z" fill="#161513" opacity=".12"/>
+  <g class="ink-cat">
+    <g class="ink-art" filter="url(#ink-rough)">
+    <g class="tail">
+      <path d="M212 199 C238 200 248 187 255 173 C261 160 270 151 281 147 C272 160 267 174 261 188 C252 210 239 219 214 219 Z" fill="#161513"/>
+      <path d="M263 178 C268 164 273 156 278 151" stroke="#efe7d6" stroke-width="1.8" fill="none" opacity=".35" stroke-linecap="round"/>
+    </g>
+    <g class="pelvis">
+      <path d="M112 248 C108 262 132 273 178 273 C224 273 248 262 242 248 C236 234 220 226 204 224 C186 232 168 232 152 224 C130 228 116 236 112 248 Z" fill="#161513"/>
+      <path d="M132 263 C134 267 135 269 136 271 M144 264 C146 268 147 270 148 272 M212 264 C210 268 209 270 208 272 M220 263 C218 267 216 269 215 271" stroke="#efe7d6" stroke-width="1.5" opacity=".28" stroke-linecap="round"/>
+    </g>
+    <g class="upper">
+      <path d="M143 143 C120 166 112 196 125 224 C138 242 190 245 210 226 C230 206 225 169 211 145 C194 131 160 130 143 143 Z" fill="#161513"/>
+      <path d="M155 178 C147 200 151 220 164 232" stroke="#efe7d6" stroke-width="3" fill="none" opacity=".2" stroke-linecap="round"/>
+      <path d="M198 172 C205 190 201 212 190 224" stroke="#efe7d6" stroke-width="2.2" fill="none" opacity=".14" stroke-linecap="round"/>
+      <path class="armL-halo" fill="none" stroke="#efe7d6" stroke-width="29" stroke-linecap="round" opacity="0"/>
+      <path class="armR-halo" fill="none" stroke="#efe7d6" stroke-width="29" stroke-linecap="round" opacity="0"/>
+      <ellipse class="pawL-halo" fill="#efe7d6" opacity="0"/>
+      <ellipse class="pawR-halo" fill="#efe7d6" opacity="0"/>
+      <path class="armL" fill="none" stroke="#161513" stroke-width="22" stroke-linecap="round"/>
+      <path class="armR" fill="none" stroke="#161513" stroke-width="22" stroke-linecap="round"/>
+      <ellipse class="pawL" fill="#161513"/>
+      <ellipse class="pawR" fill="#161513"/>
+      <g class="head">
+        <path d="M124 76 C116 56 115 38 122 22 C136 33 149 46 158 58 Z" fill="#161513"/>
+        <path d="M200 56 C213 42 225 34 239 30 C240 46 234 63 228 78 Z" fill="#161513"/>
+        <path d="M108 106 C102 74 128 54 166 52 C204 50 239 66 243 101 C246 133 216 154 177 154 C138 154 111 138 108 106 Z" fill="#161513"/>
+        <path d="M118 78 C124 68 132 62 140 60 M218 62 C227 66 234 74 238 84" stroke="#efe7d6" stroke-width="2" fill="none" opacity=".18" stroke-linecap="round"/>
+        <circle cx="91" cy="146" r="2.2" fill="#161513" opacity=".55"/><circle cx="84" cy="132" r="1.4" fill="#161513" opacity=".45"/>
+        <circle cx="258" cy="128" r="1.8" fill="#161513" opacity=".4"/><circle cx="266" cy="140" r="1.2" fill="#161513" opacity=".35"/>
+        <g class="eye-open">
+          <ellipse cx="148" cy="103" rx="17" ry="20" fill="#f7f1e4" stroke="#161513" stroke-width="2.4"/>
+          <ellipse cx="206" cy="102" rx="18" ry="20" fill="#f7f1e4" stroke="#161513" stroke-width="2.4"/>
+          <ellipse class="pupilL" cx="148" cy="103" rx="5.5" ry="10" fill="#161513"/>
+          <ellipse class="pupilR" cx="206" cy="102" rx="5.5" ry="10" fill="#161513"/>
+          <circle class="glintL" cx="146" cy="99" r="1.6" fill="#f7f1e4"/>
+          <circle class="glintR" cx="204" cy="98" r="1.6" fill="#f7f1e4"/>
+        </g>
+        <g class="eye-closed" display="none">
+          <path d="M128 103 C139 112 157 112 168 101 M186 101 C197 112 216 112 228 100" fill="none" stroke="#161513" stroke-width="4.2" stroke-linecap="round"/>
+        </g>
+        <path d="M171 121 C175 119 181 119 185 121 C183 127 179 130 177 130 C175 128 172 125 171 121 Z" fill="#c8462f"/>
+        <path d="M177 130 C172 138 164 140 158 136 M177 130 C182 138 190 140 196 136" fill="none" stroke="#161513" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M106 114 C92 111 80 108 68 104 M106 123 C90 123 78 123 64 124 M107 132 C93 135 82 138 70 143 M248 113 C262 110 274 106 288 102 M248 122 C264 121 276 121 292 122 M247 131 C262 134 274 137 286 142" fill="none" stroke="#161513" stroke-width="1.6" stroke-linecap="round" opacity=".86"/>
+        <path class="pet-smile" d="M160 133 C169 143 187 143 196 132" fill="none" stroke="#f7f1e4" stroke-width="2.8" stroke-linecap="round" opacity="0"/>
+      </g>
+    </g>
+    <g class="pet-heart" opacity="0" transform="translate(252 78)">
+      <path d="M0 12 C-15 0 -16 -12 -6 -15 C-1 -16 0 -10 0 -8 C0 -10 1 -16 6 -15 C16 -12 15 0 0 12 Z" fill="#c8462f"/>
+    </g>
+    </g>
+    <g class="bubble" opacity="0">
+      <path d="M-18 0 C-18 -11 -9 -18 0 -18 C10 -18 19 -10 19 0 C19 10 10 17 0 17 C-9 17 -18 10 -18 0 Z" fill="#f7f1e4" stroke="#161513" stroke-width="2"/>
+      <text x="0" y="5" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="16" fill="#161513"></text>
+    </g>
+  </g>
+  ${keys ? '' : ''}`;
+}
+function inkRefs(svg) {
+  const q = s => svg.querySelector(s);
+  return {
+    tail: q('.ink-cat .tail'), upper: q('.ink-cat .upper'), head: q('.ink-cat .head'),
+    armL: q('.armL'), armR: q('.armR'), pawL: q('.pawL'), pawR: q('.pawR'),
+    armLHalo: q('.armL-halo'), armRHalo: q('.armR-halo'), pawLHalo: q('.pawL-halo'), pawRHalo: q('.pawR-halo'),
+    eyeOpen: q('.ink-cat .eye-open'), eyeClosed: q('.ink-cat .eye-closed'),
+    pupilL: q('.pupilL'), pupilR: q('.pupilR'), glintL: q('.glintL'), glintR: q('.glintR'),
+    smile: q('.pet-smile'), heart: q('.ink-cat .pet-heart'), bubble: q('.ink-cat .bubble'),
+    bubbleText: q('.ink-cat .bubble text'), mouseHl: q('.mouse .mouse-hl')
+  };
+}
+function updateInk(r, p, t) {
+  setTransform(r.tail, `rotate(${fmt(p.tail)} 212 207)`);
+  const ux = p.lean * 0.65, uy = p.bob;
+  setTransform(r.upper, `translate(${fmt(ux)} ${fmt(uy)})`);
+  setTransform(r.head, `translate(${fmt(p.lean * 0.35)} 0)`);
+  const drawArm = (side, paw, sign, start) => {
+    const e = [paw[0] - ux, paw[1] - uy];
+    const dx = e[0] - start[0], dy = e[1] - start[1];
+    const elbow = start[0] + dx / 2 + sign * 13;
+    const d = `M ${fmt(start[0])} ${fmt(start[1])} C ${fmt(elbow)} ${fmt(start[1] + 22)} ${fmt(elbow)} ${fmt(e[1] - 14)} ${fmt(e[0])} ${fmt(e[1])}`;
+    r['arm' + side].setAttribute('d', d);
+    r['arm' + side + 'Halo'].setAttribute('d', d);
+    r['paw' + side].setAttribute('cx', fmt(e[0])); r['paw' + side].setAttribute('cy', fmt(e[1] + 1));
+    r['paw' + side + 'Halo'].setAttribute('cx', fmt(e[0])); r['paw' + side + 'Halo'].setAttribute('cy', fmt(e[1] + 1));
+    const rest = side === 'L' ? REST_L : REST_R;
+    const ext = clamp(Math.hypot(paw[0] - rest[0], paw[1] - rest[1]) / 18, 0, 1);
+    setOpacity(r['arm' + side + 'Halo'], ext);
+    setOpacity(r['paw' + side + 'Halo'], ext);
+  };
+  drawArm('L', p.pawL, -1, SHOULDER_L);
+  drawArm('R', p.pawR, 1, SHOULDER_R);
+  setDisplay(r.eyeOpen, !p.closed); setDisplay(r.eyeClosed, p.closed);
+  r.pupilL.setAttribute('cx', fmt(148 + p.gx)); r.pupilL.setAttribute('cy', fmt(103 + p.gy));
+  r.pupilR.setAttribute('cx', fmt(206 + p.gx)); r.pupilR.setAttribute('cy', fmt(102 + p.gy));
+  r.glintL.setAttribute('cx', fmt(146 + p.gx)); r.glintL.setAttribute('cy', fmt(99 + p.gy));
+  r.glintR.setAttribute('cx', fmt(204 + p.gx)); r.glintR.setAttribute('cy', fmt(98 + p.gy));
+  setOpacity(r.smile, p.smile ? 1 : 0);
+  setOpacity(r.heart, p.heart ? 1 : 0);
+  setTransform(r.heart, `translate(252 78) scale(${fmt(1 + (p.heart ? 0.08 * Math.sin(t * 5) : 0))})`);
+  setOpacity(r.mouseHl, p.mouseAlpha * 0.88);
+  if (p.bubble) {
+    const b = p.bubble;
+    setOpacity(r.bubble, bubbleAlpha(b)); r.bubbleText.textContent = b.label;
+    setTransform(r.bubble, `translate(${fmt(clamp(b.x, 118, 242))} ${fmt(218 - 34 * b.progress)})`);
+  } else setOpacity(r.bubble, 0);
+}
+
+// ---------- STYLE 3: PIXEL ----------
+function buildPixel() {
+  let stars = '';
+  const pts = [[30, 40, 5], [320, 55, 5], [55, 120, 5], [305, 205, 5], [35, 220, 5], [250, 30, 5], [140, 18, 5], [330, 290, 5], [20, 280, 5]];
+  for (const [x, y, s] of pts) stars += `<rect x="${x}" y="${y}" width="${s}" height="${s}" fill="#2b385a"/>`;
+  return `
+  <defs>
+    <pattern id="px-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+      <path d="M20 0 H0 V20" fill="none" stroke="#202b45" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="360" height="320" fill="#141a2c"/>
+  <rect width="360" height="320" fill="url(#px-grid)" opacity=".55"/>
+  ${stars}
+  <g shape-rendering="crispEdges">
+    <rect x="20" y="232" width="320" height="4" fill="#0e1423"/>
+  </g>
+  ${drawPixelKeyboard()}
+  <g shape-rendering="crispEdges">
+    <rect x="100" y="278" width="160" height="5" fill="#1c2740"/>
+  </g>
+  <g transform="translate(${GRID_CX} ${GRID_CY}) scale(${GRID_S})" shape-rendering="crispEdges" class="px-cat">
+    <rect x="15" y="50" width="33" height="3" fill="#0a0f1c" opacity=".62"/>
+    <g class="px-pelvis">
+      ${pixelBlock(15, 36, 33, 16, '#ffe7c4', '#2b1d32')}
+      <rect x="16" y="42" width="31" height="8" fill="#ffe7c4"/>
+      <rect x="15" y="45" width="33" height="3" fill="#ffe7c4"/>
+      <rect x="16" y="48" width="10" height="3" fill="#f5c9a0"/>
+      <rect x="37" y="48" width="10" height="3" fill="#f5c9a0"/>
+      <rect x="27" y="47" width="7" height="5" fill="#141a2c"/>
+      <rect x="17" y="42" width="30" height="2" fill="#fff3da"/>
+      <rect x="39" y="37" width="7" height="10" fill="#f2be8f"/>
+      <rect x="19" y="50" width="1" height="2" fill="#2b1d32"/><rect x="22" y="50" width="1" height="2" fill="#2b1d32"/><rect x="25" y="50" width="1" height="2" fill="#2b1d32"/>
+      <rect x="39" y="50" width="1" height="2" fill="#2b1d32"/><rect x="42" y="50" width="1" height="2" fill="#2b1d32"/><rect x="45" y="50" width="1" height="2" fill="#2b1d32"/>
+    </g>
+    <g class="px-tail"></g>
+    <g class="px-upper">
+      <g class="px-torso">
+        ${pixelBlock(17, 25, 29, 15, '#ffe7c4', '#2b1d32')}
+        <rect x="18" y="26" width="27" height="13" fill="#ffe7c4"/>
+        <rect x="19" y="26" width="20" height="2" fill="#fff3da"/>
+        <rect x="40" y="27" width="5" height="12" fill="#f2be8f"/>
+        <rect x="25" y="30" width="13" height="8" fill="#fff0d2"/>
+        <rect x="27" y="31" width="9" height="2" fill="#f5c9a0"/>
+      </g>
+      <g class="px-armL"></g>
+      <g class="px-armR"></g>
+      <g class="px-head">
+        <!-- ears -->
+        ${pixelBlock(17, 3, 7, 9, '#ffe7c4', '#2b1d32')}
+        <rect x="19" y="5" width="2" height="4" fill="#ff8296"/>
+        ${pixelBlock(39, 3, 7, 9, '#ffe7c4', '#2b1d32')}
+        <rect x="42" y="5" width="2" height="4" fill="#ff8296"/>
+        <!-- head -->
+        ${pixelBlock(17, 9, 31, 18, '#ffe7c4', '#2b1d32')}
+        <rect x="18" y="10" width="29" height="16" fill="#ffe7c4"/>
+        <rect x="19" y="10" width="27" height="2" fill="#fff3da"/>
+        <rect x="43" y="11" width="4" height="15" fill="#f2be8f"/>
+        <rect x="18" y="25" width="29" height="1" fill="#f2be8f"/>
+        <!-- eyes -->
+        <g class="px-eye-open">
+          <rect x="21" y="14" width="7" height="8" fill="#2b1d32"/>
+          <rect x="22" y="15" width="5" height="6" fill="#67e8d6"/>
+          <rect x="22" y="15" width="2" height="2" fill="#d6fff9"/>
+          <rect class="px-pupilL" x="23" y="16" width="3" height="4" fill="#1c2338"/>
+          <rect x="36" y="14" width="7" height="8" fill="#2b1d32"/>
+          <rect x="37" y="15" width="5" height="6" fill="#67e8d6"/>
+          <rect x="37" y="15" width="2" height="2" fill="#d6fff9"/>
+          <rect class="px-pupilR" x="38" y="16" width="3" height="4" fill="#1c2338"/>
+        </g>
+        <g class="px-eye-closed" display="none">
+          <rect x="21" y="17" width="6" height="2" fill="#2b1d32"/>
+          <rect x="36" y="17" width="6" height="2" fill="#2b1d32"/>
+          <rect x="23" y="19" width="1" height="1" fill="#2b1d32"/><rect x="39" y="19" width="1" height="1" fill="#2b1d32"/>
+        </g>
+        <!-- nose / mouth / whiskers -->
+        <rect x="30" y="21" width="3" height="2" fill="#ff7d8f"/>
+        <rect x="31" y="23" width="1" height="1" fill="#2b1d32"/>
+        <rect class="px-mouth" x="29" y="24" width="5" height="1" fill="#2b1d32"/>
+        <rect class="px-smile" x="28" y="24" width="7" height="1" fill="#2b1d32" opacity="0"/>
+        <rect class="px-smile" x="27" y="23" width="1" height="1" fill="#2b1d32" opacity="0"/>
+        <rect class="px-smile" x="35" y="23" width="1" height="1" fill="#2b1d32" opacity="0"/>
+        <rect x="10" y="18" width="6" height="1" fill="#2b1d32"/>
+        <rect x="9" y="21" width="7" height="1" fill="#2b1d32"/>
+        <rect x="49" y="18" width="6" height="1" fill="#2b1d32"/>
+        <rect x="50" y="21" width="6" height="1" fill="#2b1d32"/>
+        <!-- cheek pixels -->
+        <rect x="19" y="22" width="2" height="1" fill="#ffb3a6"/><rect x="43" y="22" width="2" height="1" fill="#ffb3a6"/>
+      </g>
+      <g class="px-heart" opacity="0">
+        <rect x="45" y="6" width="1" height="1" fill="#ff6b9a"/><rect x="47" y="6" width="1" height="1" fill="#ff6b9a"/>
+        <rect x="44" y="7" width="5" height="2" fill="#ff6b9a"/>
+        <rect x="45" y="9" width="3" height="1" fill="#ff6b9a"/><rect x="46" y="10" width="1" height="1" fill="#ff6b9a"/>
+      </g>
+    </g>
+  </g>
+  <g class="bubble" opacity="0" shape-rendering="crispEdges">
+    <rect x="-23" y="-21" width="46" height="30" fill="#0d1320"/>
+    <rect x="-19" y="-17" width="38" height="22" fill="#ffe7c4"/>
+    <rect x="-4" y="5" width="6" height="5" fill="#0d1320"/>
+    <rect x="-17" y="-15" width="34" height="2" fill="#fff3da"/>
+    <text x="0" y="0" text-anchor="middle" font-family="'DejaVu Sans Mono', ui-monospace, monospace" font-weight="700" font-size="16" fill="#1c2338"></text>
+  </g>`;
+}
+function pixelRefs(svg) {
+  const q = s => svg.querySelector(s);
+  return {
+    tail: q('.px-tail'), upper: q('.px-upper'), head: q('.px-head'),
+    armL: q('.px-armL'), armR: q('.px-armR'),
+    pelvis: q('.px-pelvis'), eyeOpen: q('.px-eye-open'), eyeClosed: q('.px-eye-closed'),
+    pupilL: q('.px-pupilL'), pupilR: q('.px-pupilR'),
+    mouth: q('.px-mouth'), smiles: [...svg.querySelectorAll('.px-smile')],
+    heart: q('.px-heart'), bubble: q('.bubble'), bubbleText: q('.bubble text'),
+    mouseHl: q('.mouse .mouse-hl')
+  };
+}
+function pxArmSquares(start, end, sign) {
+  // quadratic elbow in cell coordinates, sampled to blocks
+  const dx = end[0] - start[0], dy = end[1] - start[1];
+  const elbow = [start[0] + dx * 0.52 + sign * 1.6, start[1] + dy * 0.52];
+  const pts = [];
+  const seen = new Set();
+  for (let i = 0; i <= 10; i++) {
+    const t = i / 10;
+    const a = (1 - t) * (1 - t), b = 2 * (1 - t) * t, c = t * t;
+    const x = Math.round(a * start[0] + b * elbow[0] + c * end[0] + 0.5) - 1;
+    const y = Math.round(a * start[1] + b * elbow[1] + c * end[1] + 0.5) - 1;
+    const key = x + ',' + y;
+    if (!seen.has(key)) { seen.add(key); pts.push([x, y]); }
+  }
+  let out = '';
+  for (const [x, y] of pts) out += `<rect x="${x - 1}" y="${y - 1}" width="5" height="5" fill="#2b1d32"/>`;
+  for (const [x, y] of pts) out += `<rect x="${x}" y="${y}" width="3" height="3" fill="#f0cfa9"/>`;
+  // paw at end
+  const [ex, ey] = end;
+  out += `<rect x="${Math.round(ex) - 3}" y="${Math.round(ey) - 2}" width="7" height="5" fill="#2b1d32"/>`;
+  out += `<rect x="${Math.round(ex) - 2}" y="${Math.round(ey) - 1}" width="5" height="3" fill="#fff3da"/>`;
+  out += `<rect x="${Math.round(ex) - 1}" y="${Math.round(ey) - 1}" width="1" height="1" fill="#ff9a5c"/><rect x="${Math.round(ex) + 1}" y="${Math.round(ey) - 1}" width="1" height="1" fill="#ff9a5c"/>`;
+  return out;
+}
+function updatePixel(r, p, t) {
+  const bobCells = p.bob > 0.85 ? 1 : 0;
+  const ux = Math.round(p.lean * 0.65 / 5), uy = bobCells;
+  setTransform(r.upper, `translate(${ux} ${uy})`);
+  setTransform(r.head, `translate(${Math.round(p.lean * 0.35 / 5)} 0)`);
+  // tail staircase
+  const sway = Math.sin(p.tail / 9 * Math.PI / 2);
+  const d1 = Math.round(sway), d2 = Math.round(sway * 2);
+  let tail = '';
+  tail += pixelBlock(44, 38, 4, 4, '#ff9a5c', '#2b1d32');
+  tail += pixelBlock(48, 35 + d1, 4, 4, '#ff9a5c', '#2b1d32');
+  tail += pixelBlock(50, 30 + d2, 4, 5, '#ff9a5c', '#2b1d32');
+  tail += pixelBlock(52, 26 + d2, 3, 5, '#ffb07a', '#2b1d32');
+  tail += `<rect x="49" y="36" width="2" height="1" fill="#ffd0a8"/><rect x="51" y="31" width="2" height="1" fill="#ffd0a8"/>`;
+  r.tail.innerHTML = tail;
+  // arms (cell coordinates)
+  const pawToCell = pt => [(pt[0] - 25) / 5, (pt[1] - 25) / 5];
+  const endLCell = pawToCell(p.pawL); endLCell[0] -= ux; endLCell[1] -= uy;
+  const endRCell = pawToCell(p.pawR); endRCell[0] -= ux; endRCell[1] -= uy;
+  r.armL.innerHTML = pxArmSquares([25, 31], endLCell, -1);
+  r.armR.innerHTML = pxArmSquares([38, 31], endRCell, 1);
+  // eyes / gaze cells
+  const dx = clamp(Math.round(p.gx / 5), -1, 1), dy = clamp(Math.round(p.gy / 5), -1, 1);
+  r.pupilL.setAttribute('x', 23 + dx); r.pupilL.setAttribute('y', 16 + dy);
+  r.pupilR.setAttribute('x', 38 + dx); r.pupilR.setAttribute('y', 16 + dy);
+  setDisplay(r.eyeOpen, !p.closed); setDisplay(r.eyeClosed, p.closed);
+  setOpacity(r.mouth, p.smile ? 0 : 1);
+  for (const s of r.smiles) setOpacity(s, p.smile ? 1 : 0);
+  setOpacity(r.heart, p.heart ? 1 : 0);
+  if (p.heart) {
+    const scale = 1 + 0.06 * Math.sin(t * 5);
+    setTransform(r.heart, `translate(31 15) scale(${fmt(scale)}) translate(-48 8)`);
+  }
+  setOpacity(r.mouseHl, p.mouseAlpha ? 1 : 0);
+  if (p.bubble) {
+    const b = p.bubble;
+    setOpacity(r.bubble, bubbleAlpha(b)); r.bubbleText.textContent = b.label;
+    setTransform(r.bubble, `translate(${fmt(clamp(b.x, 118, 244))} ${fmt(224 - 34 * b.progress)})`);
+  } else setOpacity(r.bubble, 0);
+}
+
+// ---------- STYLE 4: PLUSH ----------
+function buildPlush() {
+  let keys = '';
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 10; c++) {
+    const x = 90 + c * 22 + (r % 2) * 2, y = 260 + r * 9.2;
+    keys += `<rect x="${x}" y="${fmt(y)}" width="17" height="6.5" rx="2.2" fill="#f2e2cc" stroke="#6e5448" stroke-width=".7"/>
+             <path d="M${x + 3} ${fmt(y + 3.3)} H${x + 14}" stroke="#c7ab90" stroke-width="1" stroke-linecap="round" opacity=".7"/>`;
+  }
+  return `
+  <defs>
+    <radialGradient id="pl-base" cx="42%" cy="28%" r="78%">
+      <stop offset="0" stop-color="#f0d4b7"/><stop offset=".58" stop-color="#d9b18c"/><stop offset="1" stop-color="#b88662"/>
+    </radialGradient>
+    <radialGradient id="pl-sage" cx="40%" cy="30%" r="80%">
+      <stop offset="0" stop-color="#a9c3a2"/><stop offset=".7" stop-color="#8aa286"/><stop offset="1" stop-color="#6f886d"/>
+    </radialGradient>
+    <radialGradient id="pl-rose" cx="42%" cy="30%" r="80%">
+      <stop offset="0" stop-color="#dd9984"/><stop offset=".7" stop-color="#c97862"/><stop offset="1" stop-color="#a85f4d"/>
+    </radialGradient>
+    <pattern id="pl-weave" width="8" height="8" patternUnits="userSpaceOnUse">
+      <path d="M0 4 H8 M4 0 V8" stroke="#7a5846" stroke-width=".7" opacity=".5"/>
+    </pattern>
+    <filter id="pl-soft" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="2" stdDeviation="1.6" flood-color="#5a4033" flood-opacity=".28"/>
+    </filter>
+  </defs>
+  <rect width="360" height="320" fill="#eee2d6"/>
+  <ellipse cx="180" cy="274" rx="156" ry="30" fill="#e2d0c0" opacity=".75"/>
+  <g opacity=".38" fill="#c6b09f">
+    <circle cx="42" cy="60" r="4"/><circle cx="58" cy="88" r="2.5"/><circle cx="318" cy="70" r="3.5"/><circle cx="330" cy="112" r="2"/>
+    <circle cx="38" cy="190" r="2.5"/><circle cx="322" cy="222" r="4"/><circle cx="88" cy="28" r="2"/>
+  </g>
+  ${drawPlushKeyboard()}
+  <ellipse cx="178" cy="272" rx="90" ry="10" fill="#5a4033" opacity=".17"/>
+  <g class="pl-cat">
+    <g class="tail">
+      <path d="M 212 208 C 236 210 248 198 254 182 C 259 169 264 157 272 150" fill="none" stroke="#5c4a42" stroke-width="30" stroke-linecap="round"/>
+      <path d="M 212 208 C 236 210 248 198 254 182 C 259 169 264 157 272 150" fill="none" stroke="#d9b18c" stroke-width="24" stroke-linecap="round"/>
+      <path d="M 212 208 C 236 210 248 198 254 182 C 259 169 264 157 272 150" fill="none" stroke="#fff1d6" stroke-width="1.5" stroke-dasharray="4 4" opacity=".72" stroke-linecap="round"/>
+      <circle cx="272" cy="150" r="18" fill="#5c4a42"/>
+      <circle cx="272" cy="150" r="15.5" fill="url(#pl-rose)"/>
+      <circle cx="272" cy="150" r="11" fill="none" stroke="#fff1d6" stroke-width="1.4" stroke-dasharray="3.5 3" opacity=".75"/>
+      <path d="M264 145 C268 143 274 145 278 150 M265 155 C270 153 275 154 280 157" fill="none" stroke="#fff1d6" stroke-width="1.6" stroke-linecap="round" opacity=".7"/>
+    </g>
+    <g class="pelvis">
+      <path d="M 122 214 C 108 238 114 266 140 274 C 160 280 196 280 216 274 C 242 266 248 238 234 214 C 218 204 138 204 122 214 Z" fill="url(#pl-base)" stroke="#5c4a42" stroke-width="2.6"/>
+      <path d="M 122 214 C 108 238 114 266 140 274 C 160 280 196 280 216 274 C 242 266 248 238 234 214 C 218 204 138 204 122 214 Z" fill="url(#pl-weave)" opacity=".32"/>
+      <g transform="rotate(-7 218 245)">
+        <rect x="200" y="229" width="37" height="31" rx="8" fill="url(#pl-sage)" stroke="#5c4a42" stroke-width="1.7"/>
+        <rect x="205" y="234" width="27" height="21" rx="5" fill="none" stroke="#f5e7d3" stroke-width="1.3" stroke-dasharray="3.5 3" opacity=".85"/>
+        <path d="M213 243 l 5 6 M218 243 l -5 6" stroke="#f5e7d3" stroke-width="1.4" stroke-linecap="round" opacity=".8"/>
+      </g>
+      <path d="M 118 260 C 114 274 128 280 142 279 C 156 278 164 270 162 258 C 158 248 130 248 118 260 Z" fill="#5c4a42"/>
+      <path d="M 120 259 C 117 270 129 276 142 275 C 154 274 160 267 159 258 C 155 251 131 251 120 259 Z" fill="url(#pl-base)"/>
+      <path d="M 234 260 C 238 274 224 280 210 279 C 196 278 188 270 190 258 C 194 248 222 248 234 260 Z" fill="#5c4a42"/>
+      <path d="M 232 259 C 235 270 223 276 210 275 C 198 274 192 267 193 258 C 197 251 221 251 232 259 Z" fill="url(#pl-base)"/>
+      <path d="M 130 269 v 5 M 138 270 v 5 M 146 269 v 5 M 208 269 v 5 M 216 270 v 5 M 224 269 v 5" stroke="#7a5846" stroke-width="1.8" stroke-linecap="round"/>
+    </g>
+    <g class="upper">
+      <path d="M 150 138 C 128 152 116 184 122 214 C 130 236 156 242 178 242 C 200 242 226 236 234 214 C 240 184 228 152 206 138 C 194 128 162 128 150 138 Z" fill="url(#pl-base)" stroke="#5c4a42" stroke-width="2.6"/>
+      <path d="M 150 138 C 128 152 116 184 122 214 C 130 236 156 242 178 242 C 200 242 226 236 234 214 C 240 184 228 152 206 138 C 194 128 162 128 150 138 Z" fill="url(#pl-weave)" opacity=".32"/>
+      <path d="M 178 142 C 174 172 174 206 178 238" fill="none" stroke="#fff1d6" stroke-width="1.5" stroke-dasharray="4 4" opacity=".7" stroke-linecap="round"/>
+      <g transform="translate(157 169) rotate(-10)">
+        <path d="M 0 8 C -9 0 -10 -8 -4 -10 C 0 -11 0 -6 0 -5 C 0 -6 0 -11 4 -10 C 10 -8 9 0 0 8 Z" fill="url(#pl-rose)" stroke="#5c4a42" stroke-width="1.4"/>
+        <path d="M 0 2 C -4 -2 -5 -6 -2 -7 C 0 -7 0 -4 0 -4 C 0 -4 0 -7 2 -7 C 5 -6 4 -2 0 2 Z" fill="none" stroke="#fff1d6" stroke-width="1" stroke-dasharray="2 2" opacity=".8"/>
+      </g>
+      <g class="armL">
+        <path class="armL-out" fill="none" stroke="#5c4a42" stroke-width="31" stroke-linecap="round"/>
+        <path class="armL-fill" fill="none" stroke="#dfb894" stroke-width="26" stroke-linecap="round"/>
+        <path class="armL-stitch" fill="none" stroke="#fff1d6" stroke-width="1.4" stroke-dasharray="4 4" stroke-linecap="round" opacity=".65"/>
+        <g class="pawL">
+          <ellipse cx="0" cy="0" rx="17" ry="14" fill="#5c4a42"/>
+          <ellipse cx="0" cy="-1" rx="14" ry="11" fill="#f0d0ae"/>
+          <path d="M-6 3 v4 M0 4 v5 M6 3 v4" stroke="#8a6552" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+        </g>
+      </g>
+      <g class="armR">
+        <path class="armR-out" fill="none" stroke="#5c4a42" stroke-width="31" stroke-linecap="round"/>
+        <path class="armR-fill" fill="none" stroke="#dfb894" stroke-width="26" stroke-linecap="round"/>
+        <path class="armR-stitch" fill="none" stroke="#fff1d6" stroke-width="1.4" stroke-dasharray="4 4" stroke-linecap="round" opacity=".65"/>
+        <g class="pawR">
+          <ellipse cx="0" cy="0" rx="17" ry="14" fill="#5c4a42"/>
+          <ellipse cx="0" cy="-1" rx="14" ry="11" fill="#f0d0ae"/>
+          <path d="M-6 3 v4 M0 4 v5 M6 3 v4" stroke="#8a6552" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+        </g>
+      </g>
+      <g class="head">
+        <g class="ears">
+          <path d="M 138 74 C 120 50 102 40 90 44 C 88 62 100 86 126 98 Z" fill="url(#pl-sage)" stroke="#5c4a42" stroke-width="2.5"/>
+          <path d="M 122 72 C 112 58 102 50 98 50 C 100 62 108 77 122 86 Z" fill="#f0cdbd" opacity=".65"/>
+          <path d="M 128 78 C 116 61 104 50 95 47" fill="none" stroke="#fff1d6" stroke-width="1.3" stroke-dasharray="3.5 3" opacity=".75"/>
+          <path d="M 218 74 C 236 50 254 40 266 44 C 268 62 256 86 230 98 Z" fill="url(#pl-rose)" stroke="#5c4a42" stroke-width="2.5"/>
+          <path d="M 234 72 C 244 58 254 50 258 50 C 256 62 248 77 234 86 Z" fill="#f0cdbd" opacity=".6"/>
+          <path d="M 228 78 C 240 61 252 50 261 47" fill="none" stroke="#fff1d6" stroke-width="1.3" stroke-dasharray="3.5 3" opacity=".75"/>
+        </g>
+        <path d="M 112 102 C 108 68 138 46 178 46 C 218 46 248 68 244 102 C 242 136 216 152 178 152 C 140 152 114 136 112 102 Z" fill="url(#pl-base)" stroke="#5c4a42" stroke-width="2.6"/>
+        <path d="M 112 102 C 108 68 138 46 178 46 C 218 46 248 68 244 102 C 242 136 216 152 178 152 C 140 152 114 136 112 102 Z" fill="url(#pl-weave)" opacity=".32"/>
+        <path d="M 178 47 C 176 56 176 62 180 68 M 170 48 C 169 55 170 60 173 64 M 186 48 C 187 55 186 60 183 64" fill="none" stroke="#7a5846" stroke-width="2" stroke-linecap="round"/>
+        <path d="M 126 77 C 142 56 160 50 178 50 C 196 50 214 56 230 77" fill="none" stroke="#fff1d6" stroke-width="1.4" stroke-dasharray="4 4" opacity=".55"/>
+        <ellipse cx="134" cy="122" rx="10" ry="5.5" fill="#e8a092" opacity=".34"/>
+        <ellipse cx="222" cy="122" rx="10" ry="5.5" fill="#e8a092" opacity=".34"/>
+        <g class="eye-open">
+          <circle cx="148" cy="101" r="20" fill="#f7ead6" stroke="#7a5846" stroke-width="1.8"/>
+          <circle cx="148" cy="101" r="15.5" fill="none" stroke="#b59378" stroke-width="1.2" stroke-dasharray="3 3"/>
+          <circle class="pupilL" cx="148" cy="101" r="8.5" fill="#3a2c2a"/>
+          <circle class="glintL" cx="145" cy="97.5" r="2.3" fill="#fff" opacity=".85"/>
+          <circle cx="206" cy="101" r="20" fill="#f7ead6" stroke="#7a5846" stroke-width="1.8"/>
+          <circle cx="206" cy="101" r="15.5" fill="none" stroke="#b59378" stroke-width="1.2" stroke-dasharray="3 3"/>
+          <circle class="pupilR" cx="206" cy="101" r="8.5" fill="#3a2c2a"/>
+          <circle class="glintR" cx="203" cy="97.5" r="2.3" fill="#fff" opacity=".85"/>
+        </g>
+        <g class="eye-closed" display="none">
+          <path d="M 130 102 Q 148 114 166 101 M 188 101 Q 206 114 224 102" fill="none" stroke="#5c4a42" stroke-width="4" stroke-linecap="round"/>
+          <path d="M 137 107 l -2 4 M 148 111 l 0 4 M 159 107 l 2 4 M 195 107 l -2 4 M 206 111 l 0 4 M 217 107 l 2 4" fill="none" stroke="#5c4a42" stroke-width="1.7" stroke-linecap="round"/>
+        </g>
+        <path d="M 171 120 Q 178 116 185 120 Q 183 128 178 131 Q 173 128 171 120 Z" fill="#b5624e" stroke="#5c4a42" stroke-width="1.5"/>
+        <path d="M 172 121 Q 178 124 184 121" fill="none" stroke="#fff1d6" stroke-width="1.1" stroke-dasharray="2 2" opacity=".8"/>
+        <g class="mouth-default">
+          <path d="M 178 131 C 174 138 167 140 161 136 M 178 131 C 182 138 189 140 195 136" fill="none" stroke="#5c4a42" stroke-width="2.2" stroke-linecap="round"/>
+        </g>
+        <path class="pet-smile" d="M 161 134 C 169 146 187 146 195 133" fill="none" stroke="#5c4a42" stroke-width="2.8" stroke-linecap="round" opacity="0"/>
+        <path d="M 108 114 C 95 111 84 108 73 105 M 108 123 C 93 123 82 123 69 124 M 109 132 C 96 135 86 138 75 143 M 248 114 C 261 111 272 108 283 105 M 248 123 C 263 123 274 123 287 124 M 247 132 C 260 135 270 138 281 143" fill="none" stroke="#6e4c3c" stroke-width="2" stroke-linecap="round" opacity=".85"/>
+      </g>
+    </g>
+    <g class="pet-heart" opacity="0" transform="translate(252 78)">
+      <path d="M 0 13 C -17 0 -18 -13 -7 -16 C -1 -17 0 -10 0 -8 C 0 -10 1 -17 7 -16 C 18 -13 17 0 0 13 Z" fill="url(#pl-rose)" stroke="#5c4a42" stroke-width="2"/>
+      <path d="M 0 6 C -9 0 -10 -8 -4 -10 C -1 -10 0 -6 0 -5 C 0 -6 1 -10 4 -10 C 10 -8 9 0 0 6 Z" fill="none" stroke="#fff1d6" stroke-width="1.2" stroke-dasharray="2.5 2.5" opacity=".85"/>
+    </g>
+    <g class="bubble" opacity="0">
+      <rect x="-22" y="-19" width="44" height="30" rx="11" fill="#fff6e6" stroke="#5c4a42" stroke-width="2"/>
+      <rect x="-17" y="-14" width="34" height="20" rx="7" fill="none" stroke="#c7ab90" stroke-width="1.1" stroke-dasharray="3 3"/>
+      <text x="0" y="3" text-anchor="middle" font-family="'Trebuchet MS', 'DejaVu Sans', sans-serif" font-weight="700" font-size="15" fill="#4a3730"></text>
+    </g>
+  </g>`;
+}
+function plushRefs(svg) {
+  const q = s => svg.querySelector(s);
+  return {
+    tail: q('.pl-cat .tail'), upper: q('.pl-cat .upper'), head: q('.pl-cat .head'),
+    armLOut: q('.armL-out'), armLFill: q('.armL-fill'), armLStitch: q('.armL-stitch'), pawL: q('.pawL'),
+    armROut: q('.armR-out'), armRFill: q('.armR-fill'), armRStitch: q('.armR-stitch'), pawR: q('.pawR'),
+    eyeOpen: q('.pl-cat .eye-open'), eyeClosed: q('.pl-cat .eye-closed'),
+    pupilL: q('.pupilL'), pupilR: q('.pupilR'), glintL: q('.glintL'), glintR: q('.glintR'),
+    smile: q('.pet-smile'), mouthDefault: q('.mouth-default'),
+    heart: q('.pl-cat .pet-heart'), bubble: q('.pl-cat .bubble'), bubbleText: q('.pl-cat .bubble text'),
+    mouseHl: q('.mouse .mouse-hl')
+  };
+}
+function updatePlush(r, p, t) {
+  setTransform(r.tail, `rotate(${fmt(p.tail)} 212 208)`);
+  const ux = p.lean * 0.65, uy = p.bob;
+  setTransform(r.upper, `translate(${fmt(ux)} ${fmt(uy)})`);
+  setTransform(r.head, `translate(${fmt(p.lean * 0.35)} 0)`);
+  const drawArm = (side, paw, sign, start) => {
+    const e = [paw[0] - ux, paw[1] - uy];
+    const dx = e[0] - start[0], dy = e[1] - start[1];
+    const elbow = start[0] + dx / 2 + sign * 13;
+    const d = `M ${fmt(start[0])} ${fmt(start[1])} C ${fmt(elbow)} ${fmt(start[1] + 22)} ${fmt(elbow)} ${fmt(e[1] - 14)} ${fmt(e[0])} ${fmt(e[1])}`;
+    r['arm' + side + 'Out'].setAttribute('d', d);
+    r['arm' + side + 'Fill'].setAttribute('d', d);
+    r['arm' + side + 'Stitch'].setAttribute('d', d);
+    setTransform(r['paw' + side], `translate(${fmt(e[0])} ${fmt(e[1])})`);
+  };
+  drawArm('L', p.pawL, -1, SHOULDER_L);
+  drawArm('R', p.pawR, 1, SHOULDER_R);
+  setDisplay(r.eyeOpen, !p.closed); setDisplay(r.eyeClosed, p.closed);
+  r.pupilL.setAttribute('cx', fmt(148 + p.gx)); r.pupilL.setAttribute('cy', fmt(101 + p.gy));
+  r.pupilR.setAttribute('cx', fmt(206 + p.gx)); r.pupilR.setAttribute('cy', fmt(101 + p.gy));
+  r.glintL.setAttribute('cx', fmt(145 + p.gx)); r.glintL.setAttribute('cy', fmt(97.5 + p.gy));
+  r.glintR.setAttribute('cx', fmt(203 + p.gx)); r.glintR.setAttribute('cy', fmt(97.5 + p.gy));
+  setOpacity(r.mouthDefault, p.smile ? 0 : 1);
+  setOpacity(r.smile, p.smile ? 1 : 0);
+  setOpacity(r.heart, p.heart ? 1 : 0);
+  setTransform(r.heart, `translate(252 78) scale(${fmt(1 + (p.heart ? 0.08 * Math.sin(t * 5) : 0))})`);
+  setOpacity(r.mouseHl, p.mouseAlpha * 0.9);
+  if (p.bubble) {
+    const b = p.bubble;
+    setOpacity(r.bubble, bubbleAlpha(b)); r.bubbleText.textContent = b.label;
+    setTransform(r.bubble, `translate(${fmt(clamp(b.x, 118, 242))} ${fmt(218 - 34 * b.progress)})`);
+  } else setOpacity(r.bubble, 0);
+}
+
+// ---------- card creation / main loop ----------
+const STYLES = [
+  {
+    id: 'origami', title: '01 · ОРИГАМИ', sub: 'Гранёный бумажный конструктор',
+    tags: ['геометрия и складки', 'острые уши', 'кристальные глаза', 'ленточные лапы-сгибы', 'зигзаг-хвост'],
+    svg: buildOrigami, refs: origamiRefs, update: updateOrigami
+  },
+  {
+    id: 'ink', title: '02 · ТУШЬ', sub: 'Суми-э, клякса и негативное пространство',
+    tags: ['живой неровный силуэт', 'глаза — бумага', 'мазки вместо лап', 'каллиграфический хвост', 'красная печать'],
+    svg: buildInk, refs: inkRefs, update: updateInk
+  },
+  {
+    id: 'pixel', title: '03 · ПИКСЕЛЬ', sub: '16-битный аркадный спрайт',
+    tags: ['сетка 5 px', 'ступенчатые лапы', 'пиксельные глаза', 'хвост-лесенка', 'палитра аркады'],
+    svg: buildPixel, refs: pixelRefs, update: updatePixel
+  },
+  {
+    id: 'plush', title: '04 · ПЛЮШ', sub: 'Сшитая игрушка с объёмом и фактурой',
+    tags: ['мягкие формы и тени', 'тканевые заплатки', 'стежки и нитки', 'глаза-бусины на фетре', 'помпон-хвост'],
+    svg: buildPlush, refs: plushRefs, update: updatePlush
+  },
+];
+
+let action = 'auto';
+let paused = false;
+let clock = 0;
+let lastNow = 0;
+const cards = [];
+
+function makeCard(def, index) {
+  const card = {
+    def, index, gaze: null,
+    el: document.createElement('article'),
+  };
+  card.el.className = 'card';
+  card.el.dataset.style = def.id;
+  card.el.innerHTML = `
+    <div class="card-top"><div class="card-title">${def.title}</div><div class="card-sub">${def.sub}</div></div>
+    <div class="stage"><svg viewBox="0 0 360 320" role="img" aria-label="${def.title}">${def.svg()}</svg></div>
+    <div class="card-foot"><span class="tag style">${def.sub}</span>${def.tags.map(x => `<span class="tag">${x}</span>`).join('')}</div>`;
+  const stage = card.el.querySelector('.stage');
+  const svg = card.el.querySelector('svg');
+  card.refs = def.refs(svg);
+  stage.addEventListener('mousemove', ev => {
+    const r = stage.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const x = (ev.clientX - r.left) / r.width * 360;
+    const y = (ev.clientY - r.top) / r.height * 320;
+    card.gaze = [clamp((x - 178) / 42, -6, 6), clamp((y - 102) / 50, -5, 5)];
+  });
+  stage.addEventListener('mouseleave', () => { card.gaze = null; });
+  return card;
+}
+
+function render() {
+  for (const card of cards) {
+    const pose = poseFor(action, clock, card);
+    card.def.update(card.refs, pose, clock);
+  }
+}
+function frame(now) {
+  if (!lastNow) lastNow = now;
+  const dt = Math.min(0.06, (now - lastNow) / 1000);
+  lastNow = now;
+  if (!paused) clock += dt;
+  render();
+  requestAnimationFrame(frame);
+}
+
+const grid = document.getElementById('grid');
+for (let i = 0; i < STYLES.length; i++) {
+  const card = makeCard(STYLES[i], i);
+  cards.push(card);
+  grid.appendChild(card.el);
+}
+document.getElementById('actions').addEventListener('click', ev => {
+  const b = ev.target.closest('button[data-action]');
+  if (!b) return;
+  action = b.dataset.action;
+  clock = 0;
+  document.querySelectorAll('#actions button').forEach(x => x.classList.toggle('active', x === b));
+});
+document.getElementById('views').addEventListener('click', ev => {
+  const b = ev.target.closest('button[data-view]');
+  if (!b) return;
+  grid.dataset.view = b.dataset.view;
+  document.querySelectorAll('#views button').forEach(x => x.classList.toggle('active', x === b));
+});
+document.getElementById('pause').addEventListener('change', ev => { paused = ev.target.checked; });
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

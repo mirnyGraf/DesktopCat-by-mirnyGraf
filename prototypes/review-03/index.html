@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Тушь, пиксель и аниме · Desktop Cat 0.3</title>
+<style>
+*{box-sizing:border-box}
+body{background:#f5f0e5;color:#243730;margin:0;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1280px;margin:auto;padding:clamp(12px,4vw,48px)}
+small{font-weight:bold;letter-spacing:.13em;color:#975334;text-transform:uppercase}
+h1,h2{font:500 clamp(2rem,4vw,4rem)/1 Georgia,serif;letter-spacing:-.04em;margin:12px 0 24px}
+h2{font-size:1.55rem;margin:16px 20px;letter-spacing:0}
+nav,article{background:#fffcf4;border:1px solid #d8d1c2;border-radius:16px;overflow:hidden}
+nav,div{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+nav{padding:10px;justify-content:space-between;margin-bottom:16px;gap:10px}
+button,select{background:transparent;color:inherit;font:600 .9rem system-ui;cursor:pointer;border:1px solid #dedacc;border-radius:9px;padding:10px}
+button:hover,select:hover{background:#eee9dc}
+button[aria-pressed=true]{background:#263a34;color:white}
+section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
+figure{margin:0;display:grid;place-items:center;background:var(--surface,#ebe4d3)}
+article:nth-child(2) figure{background:var(--surface,#243933)}
+article:nth-child(3) figure{background:var(--surface,#fbe0d9)}
+canvas{display:block;width:100%;max-width:var(--size,1120px)}
+#pixel{image-rendering:pixelated}
+p{font-size:.92rem;color:#50615a}
+</style>
+<main>
+<small>Desktop Cat / 0.3 · Посадка А</small>
+<h1>Тушь, пиксель и аниме</h1>
+<nav aria-label="Сравнение стилей">
+<div>
+<button data-mode="idle">Покой</button>
+<button data-mode="type" aria-pressed="true">Печать</button>
+<button data-mode="mouse">Мышь</button>
+<button id="pause">Пауза</button>
+<button id="step">Кадр →</button>
+</div>
+<div>
+<select id="style" aria-label="Стиль"><option value="">Все стили</option><option value="ink">Тушь</option><option value="pixel">Пиксель</option><option value="anime">Аниме</option></select>
+<select id="speed" aria-label="Скорость"><option value=".25">¼×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+<select id="size" aria-label="Размер"><option value="1120px">Крупно</option><option value="280px">280 px</option><option value="168px">168 px</option></select>
+<select id="surface" aria-label="Фон"><option value="">Фон стиля</option><option value="#fff">Белый</option><option value="#18191e">Тёмный</option><option value="#888">Серый</option><option value="repeating-conic-gradient(#ddd 0 25%,white 0 50%) 0 0/24px 24px">Шахматный</option></select>
+</div>
+</nav>
+<section>
+<article><h2>01 · Тушь</h2><figure><canvas id="ink" width="1120" height="772" aria-label="Кот, нарисованный тушью"></canvas></figure></article>
+<article><h2>02 · Пиксель</h2><figure><canvas id="pixel" width="1120" height="772" aria-label="Пиксельный кот"></canvas></figure></article>
+<article><h2>03 · Аниме</h2><figure><canvas id="anime" width="1120" height="772" aria-label="Аниме-кот"></canvas></figure></article>
+</section>
+<p>Выберите стиль для крупного просмотра. Кнопка «Кадр» останавливает анимацию и показывает следующий кадр.</p>
+</main>
+<script src="ink.js"></script>
+<script src="pixel.js"></script>
+<script src="anime.js"></script>
+<script src="scene.js"></script>
+</html>
